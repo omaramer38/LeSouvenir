@@ -1,5 +1,5 @@
 export function formatCurrency(value: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value);
+  return `${new Intl.NumberFormat("en-EG", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(value)} EGP`;
 }
 
 export function slugify(value: string) {
