@@ -26,11 +26,11 @@ function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="mb-6 px-3 py-2">
+      <div className="mb-4 px-3 py-1.5">
         <p className="font-display text-2xl font-bold">Le Souvenir</p>
         <p className="text-xs font-bold uppercase tracking-[0.22em] text-white/45">Admin studio</p>
       </div>
-      <nav className="grid gap-1" aria-label="Admin navigation">
+      <nav className="grid gap-0.5" aria-label="Admin navigation">
         {adminLinks.map((link) => {
           const Icon = link.icon;
           return (
@@ -40,17 +40,17 @@ function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
               end={link.to === "/admin"}
               onClick={onNavigate}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold transition active:scale-[0.98] ${isActive ? "bg-[#C9184A] text-white" : "text-white/66 hover:bg-white/10 hover:text-white"}`
+                `flex items-center gap-3 rounded-md px-3 py-2 text-sm font-semibold transition active:scale-[0.98] ${isActive ? "bg-[#C9184A] text-white" : "text-white/66 hover:bg-white/10 hover:text-white"}`
               }
             >
-              <Icon size={18} /> {link.label}
+              <Icon size={17} /> {link.label}
             </NavLink>
           );
         })}
       </nav>
-      <div className="mt-6">
+      <div className="mt-auto pt-4">
         <Button variant="ghost" className="w-full justify-start text-white hover:bg-white/10" onClick={adminLogout}>
-          <LogOut size={18} /> Logout
+          <LogOut size={17} /> Logout
         </Button>
       </div>
     </div>
@@ -107,7 +107,7 @@ export function AdminLayout() {
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
               transition={{ type: "spring", damping: 28, stiffness: 300 }}
-              className="fixed inset-y-0 left-0 z-50 w-72 overflow-y-auto bg-[#1A0A0E] p-4 text-white shadow-2xl lg:hidden"
+              className="no-scrollbar fixed inset-y-0 left-0 z-50 w-72 overflow-y-auto bg-[#1A0A0E] p-4 text-white shadow-2xl lg:hidden"
             >
               <button
                 type="button"
@@ -123,7 +123,7 @@ export function AdminLayout() {
         )}
       </AnimatePresence>      {/* Sidebar + content */}
       <div className="lg:grid lg:grid-cols-[280px_1fr]">
-        <aside className="hidden border-r border-border bg-[#1A0A0E] p-4 text-white lg:sticky lg:top-0 lg:block lg:h-screen lg:min-h-screen lg:overflow-y-auto">
+        <aside className="no-scrollbar hidden border-r border-border bg-[#1A0A0E] p-4 text-white lg:sticky lg:top-0 lg:block lg:h-screen lg:min-h-screen lg:overflow-y-auto">
           <AdminSidebar />
         </aside>
         <main className="min-w-0 p-4 md:p-8">

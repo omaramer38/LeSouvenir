@@ -74,7 +74,7 @@ function MiniBarChart({
   return (
     <div className="relative">
       {hoveredIdx !== null && buckets[hoveredIdx] && (
-        <div className="mb-2 flex items-center justify-between rounded-md bg-[#1A0A0E] px-3 py-1.5 text-xs text-white">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md bg-[#1A0A0E] px-3 py-1.5 text-xs text-white">
           <span className="text-white/70">{buckets[hoveredIdx].date}</span>
           <span className="font-bold text-[#FF8FA3]">{formatValue(buckets[hoveredIdx].val)}</span>
         </div>
@@ -147,7 +147,7 @@ export function AdminAnalytics() {
           copy="Accurate sales, orders, conversion rate, and storefront traffic — powered by cached SQL aggregates."
         />
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-lg border border-border bg-white p-1">
+          <div className="flex flex-wrap rounded-lg border border-border bg-white p-1">
             {PERIODS.map((p) => (
               <button
                 key={p.value}
