@@ -113,17 +113,8 @@ export function ProductEditor({
       setError("Price must be greater than zero.");
       return;
     }
-    if (
-      isWaxMelt &&
-      scentMode === "specific" &&
-      activeScents.filter((scent) => selectedScentIds.includes(scent.id)).length === 0 &&
-      inactiveLinked.length === 0
-    ) {
-      setError("Select at least one scent, or choose “All Scents”.");
-      return;
-    }
 
-    const availableScents: ScentVariant[] | undefined = isWaxMelt
+    const chosenScents: ScentVariant[] = isWaxMelt
       ? [
           // Keep deactivated-but-linked scents on existing products.
           ...inactiveLinked,
@@ -131,7 +122,8 @@ export function ProductEditor({
             .filter((scent) => scentMode === "all" || selectedScentIds.includes(scent.id))
             .map((scent) => ({ id: scent.id, name: scent.name, description: scent.description })),
         ]
-      : undefined;
+      : [];
+    const availableScents: ScentVariant[] | undefined = chosenScents.length > 0 ? chosenScents : undefined;
 
     const payload = {
       name: form.name.trim(),
