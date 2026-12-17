@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useParams } from "react-router";
 import { AdminLayout } from "../components/layout/AdminLayout";
 import { StorefrontLayout } from "../components/layout/StorefrontLayout";
 import { AdminLogin } from "../pages/AdminLogin";
+import { AdminAnalytics } from "../pages/admin/AdminAnalytics";
 import { AdminCategories } from "../pages/admin/AdminCategories";
 import { AdminCollections } from "../pages/admin/AdminCollections";
 import { AdminCustomers } from "../pages/admin/AdminCustomers";
@@ -62,6 +63,7 @@ export function AppRoutes() {
         <Route path="/admin/login" element={<AdminLogin />} />
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminDashboard />} />
+          <Route path="analytics" element={<AdminAnalytics />} />
           <Route path="products" element={<AdminProducts />} />
           <Route path="orders" element={<AdminOrders />} />
           <Route path="customers" element={<AdminCustomers />} />

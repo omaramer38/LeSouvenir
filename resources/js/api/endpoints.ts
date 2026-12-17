@@ -278,6 +278,37 @@ export function apiAdminAnalytics() {
   return api.get<ApiAdminAnalytics>("/admin/analytics");
 }
 
+export interface ApiAdminAnalyticsReport {
+  days: number;
+  summary: {
+    revenue: number;
+    total_orders: number;
+    active_orders: number;
+    cancelled_orders: number;
+    average_order_value: number;
+    unique_visitors: number;
+    page_views: number;
+    conversion_rate: number;
+  };
+  timeline: {
+    date: string;
+    label: string;
+    revenue: number;
+    orders: number;
+    visitors: number;
+    page_views: number;
+  }[];
+  status_breakdown: { status: string; count: number }[];
+  payment_breakdown: { method: string; count: number; revenue: number }[];
+  top_selling: { name: string; units_sold: number; revenue: number }[];
+  most_viewed: { id: number; name: string; views: number }[];
+  top_governorates: { name: string; orders: number; revenue: number }[];
+}
+
+export function apiAdminAnalyticsReport(days: 7 | 30 | 90 | 365 = 30, refresh = false) {
+  return api.get<ApiAdminAnalyticsReport>(`/admin/analytics/report?days=${days}${refresh ? "&refresh=1" : ""}`);
+}
+
 // ── Checkout ──────────────────────────────────────────────────────────────
 
 export interface CheckoutPayload {

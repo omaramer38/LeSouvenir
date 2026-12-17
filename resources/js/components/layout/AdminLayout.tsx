@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Gift, HelpCircle, LayoutDashboard, LayoutGrid, LogOut, Menu, NotebookPen, Package, Settings, ShoppingCart, Sparkles, Star, Tag, Users, X } from "lucide-react";
+import { BarChart3, Gift, HelpCircle, LayoutDashboard, LayoutGrid, LogOut, Menu, NotebookPen, Package, Settings, ShoppingCart, Sparkles, Star, Tag, Users, X } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
 import { useStore } from "../../context/StoreContext";
@@ -7,6 +7,7 @@ import { Button } from "../ui/Button";
 
 const adminLinks = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/admin/analytics", label: "Analytics", icon: BarChart3 },
   { to: "/admin/products", label: "Products", icon: Package },
   { to: "/admin/orders", label: "Orders", icon: ShoppingCart },
   { to: "/admin/customers", label: "Customers", icon: Users },

@@ -172,6 +172,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
 
         // Analytics — إحصائيات زوار المتجر ومشاهدات المنتجات
         Route::get('analytics', [AdminAnalyticsController::class, 'summary']);
+        Route::get('analytics/report', [AdminAnalyticsController::class, 'report']);
 
         // Uploads (صور المنتجات) — محدود بالمعدل
         Route::post('uploads/product-image', [AdminUploadController::class, 'productImage'])->middleware('throttle:uploads');
