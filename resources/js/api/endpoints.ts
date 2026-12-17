@@ -93,6 +93,7 @@ export interface ApiSettings {
   payment: Record<string, unknown>;
   homepage: Record<string, unknown>;
   policies: Record<string, unknown>;
+  mail?: Record<string, unknown>;
 }
 
 export interface ApiOrderItem {
@@ -415,6 +416,10 @@ export function apiAdminSendOfferEmail(payload: {
   cta_text?: string;
 }) {
   return api.post<{ sent: number; failed: number; total: number }>("/admin/customers/send-offer", payload);
+}
+
+export function apiAdminTestEmail(to: string) {
+  return api.post<{ message: string }>("/admin/settings/test-email", { to });
 }
 
 export function apiAdminCoupons() {

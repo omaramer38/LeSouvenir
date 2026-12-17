@@ -52,6 +52,7 @@ class CheckoutService
         private readonly CouponRepositoryInterface $coupons,
         private readonly CouponService $couponService,
         private readonly AuditLogService $audit,
+        private readonly MailConfigService $mailConfig,
     ) {
     }
 
@@ -166,15 +167,14 @@ class CheckoutService
     private function notifyAdminOfNewOrder(Order $order): void
     {
         try {
-            $contact = Setting::find('contact')?->value ?? [];
-            $adminEmail = trim((string) ($contact['notificationEmail'] ?? ''));
-            if ($adminEmail === '') {
-                $adminEmail = (string) (User::where('role', 'admin')->value('email') ?? '');
-            }
+            $adminEmail = $this->mailConfig->getNotificationEmail()
+                ?: (string) (User::where('role', 'admin')->value('email') ?? '');
+
             if ($adminEmail === '' || ! filter_var($adminEmail, FILTER_VALIDATE_EMAIL)) {
                 return;
             }
 
+            $this->mailConfig->applyFromSettings();
             Mail::to($adminEmail)->send(new NewOrderAdminNotification($order));
         } catch (\Throwable $e) {
             report($e);

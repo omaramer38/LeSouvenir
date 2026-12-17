@@ -410,7 +410,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        const [ordersRes, customersRes, couponsRes, reviewsRes, categoriesRes, collectionsRes, faqsRes, govsRes] =
+        const [ordersRes, customersRes, couponsRes, reviewsRes, categoriesRes, collectionsRes, faqsRes, govsRes, adminSettingsRes] =
           await Promise.all([
             apiAdminOrders(),
             apiAdminCustomers(),
@@ -420,6 +420,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             apiAdminCollections(),
             apiAdminFaqs(),
             apiAdminGovernorates(),
+            apiAdminSettings(),
           ]);
         if (cancelled) return;
         setOrders(ordersRes.data.map(adaptOrder));
@@ -432,6 +433,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setSettings((current) => ({
           ...current,
           delivery: { ...current.delivery, governorates: govsRes.data.map(adaptGovernorate) },
+          mail: (adminSettingsRes.data.mail as StoreSettings["mail"]) ?? current.mail,
         }));
       } catch {
         // لوحة الأدمن تبقى على آخر حالة معروفة
@@ -1183,6 +1185,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (patch.contact !== undefined) apiPatch.contact = patch.contact;
       if (patch.payment !== undefined) apiPatch.payment = patch.payment;
       if (patch.policies !== undefined) apiPatch.policies = patch.policies;
+      if (patch.mail !== undefined) apiPatch.mail = patch.mail;
 
       if (patch.homepage !== undefined) {
         const homepage = { ...patch.homepage };

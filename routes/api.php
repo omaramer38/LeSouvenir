@@ -159,6 +159,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         // Settings + Governorates
         Route::get('settings', [AdminSettingsController::class, 'show']);
         Route::put('settings', [AdminSettingsController::class, 'update']);
+        Route::post('settings/test-email', [AdminSettingsController::class, 'testEmail']);
 
         Route::get('governorates', [AdminGovernorateController::class, 'index']);
         Route::post('governorates', [AdminGovernorateController::class, 'store']);

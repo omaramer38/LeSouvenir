@@ -7,6 +7,7 @@ use App\Models\Governorate;
 use App\Models\Setting;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -25,8 +26,11 @@ use Illuminate\Support\Facades\DB;
  */
 class StoreSettingsService
 {
-    /** المفاتيح المسموحة كطبقة أولى (تطابق التصميم §2.2). */
-    private const ALLOWED_KEYS = ['contact', 'payment', 'homepage', 'policies', 'delivery'];
+    /** المفاتيح العامة الظاهرة في المتجر. */
+    private const PUBLIC_KEYS = ['contact', 'payment', 'homepage', 'policies', 'delivery'];
+
+    /** المفاتيح المسموحة كطبقة أولى (تطابق التصميم §2.2 + إعدادات البريد للأدمن فقط). */
+    private const ALLOWED_KEYS = ['contact', 'payment', 'homepage', 'policies', 'delivery', 'mail'];
 
     /** الافتراضيات — تطابق SettingsSeeder (مصدر القراءة عند نقص مفتاح). */
     private const DEFAULT_SETTINGS = [
@@ -59,6 +63,15 @@ class StoreSettingsService
             'shipping' => '',
             'terms' => '',
         ],
+        'mail' => [
+            'host' => '',
+            'port' => 465,
+            'encryption' => 'ssl',
+            'username' => '',
+            'fromAddress' => '',
+            'fromName' => 'Le Souvenir',
+            'notificationEmail' => '',
+        ],
     ];
 
     public function __construct(
@@ -66,13 +79,13 @@ class StoreSettingsService
     ) {
     }
 
-    /** كل الإعدادات مدموجة مع الافتراضيات (مثل normalizeSettings) — استعلام واحد. */
+    /** كل الإعدادات العامة مدموجة مع الافتراضيات (لا تكشف إعدادات الـSMTP أبدًا). */
     public function all(): array
     {
-        $rows = Setting::whereIn('key', self::ALLOWED_KEYS)->get()->keyBy('key');
+        $rows = Setting::whereIn('key', self::PUBLIC_KEYS)->get()->keyBy('key');
 
         $result = [];
-        foreach (self::ALLOWED_KEYS as $key) {
+        foreach (self::PUBLIC_KEYS as $key) {
             $setting = $rows->get($key);
             $base = self::DEFAULT_SETTINGS[$key] ?? [];
             $result[$key] = ($setting !== null && is_array($setting->value))
@@ -81,6 +94,25 @@ class StoreSettingsService
         }
 
         return $result;
+    }
+
+    /** إعدادات لوحة الأدمن شاملةً إعدادات البريد (بدون كشف كلمة المرور). */
+    public function allForAdmin(): array
+    {
+        $result = $this->all();
+        $result['mail'] = $this->sanitizeMailForOutput($this->get('mail'));
+
+        return $result;
+    }
+
+    private function sanitizeMailForOutput(array $mail): array
+    {
+        $hasPassword = ! empty($mail['encryptedPassword']);
+        unset($mail['encryptedPassword'], $mail['password']);
+        $mail['hasPassword'] = $hasPassword;
+        $mail['password'] = '';
+
+        return $mail;
     }
 
     /**
@@ -120,17 +152,30 @@ class StoreSettingsService
                 }
 
                 $current = $this->get($key); // مدموج مع الافتراضيات
-                $merged = array_replace_recursive($current, $value);
-                $before = $current;
+
+                if ($key === 'mail') {
+                    $plainPassword = trim((string) ($value['password'] ?? ''));
+                    unset($value['password'], $value['hasPassword'], $value['encryptedPassword']);
+                    $merged = array_replace_recursive($current, $value);
+                    if ($plainPassword !== '') {
+                        $merged['encryptedPassword'] = Crypt::encryptString($plainPassword);
+                    }
+                    $auditBefore = $this->sanitizeMailForOutput($current);
+                    $auditAfter = $this->sanitizeMailForOutput($merged);
+                } else {
+                    $merged = array_replace_recursive($current, $value);
+                    $auditBefore = $current;
+                    $auditAfter = $merged;
+                }
 
                 Setting::updateOrInsert(
                     ['key' => $key],
                     ['value' => json_encode($merged), 'updated_at' => now()]
                 );
 
-                $this->audit->record('settings.updated', 'settings', null, ['key' => $key, 'value' => $before], ['key' => $key, 'value' => $merged], $actorId, 'admin');
+                $this->audit->record('settings.updated', 'settings', null, ['key' => $key, 'value' => $auditBefore], ['key' => $key, 'value' => $auditAfter], $actorId, 'admin');
 
-                $updated[$key] = $merged;
+                $updated[$key] = $key === 'mail' ? $this->sanitizeMailForOutput($merged) : $merged;
             }
 
             return $updated;

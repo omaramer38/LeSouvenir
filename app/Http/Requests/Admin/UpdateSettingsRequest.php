@@ -10,7 +10,7 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class UpdateSettingsRequest extends FormRequest
 {
-    private const ALLOWED_KEYS = ['contact', 'payment', 'homepage', 'policies', 'delivery'];
+    private const ALLOWED_KEYS = ['contact', 'payment', 'homepage', 'policies', 'delivery', 'mail'];
 
     public function authorize(): bool
     {

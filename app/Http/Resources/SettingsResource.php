@@ -19,6 +19,7 @@ class SettingsResource extends JsonResource
             'payment' => $this['payment'] ?? [],
             'homepage' => $this['homepage'] ?? [],
             'policies' => $this['policies'] ?? [],
+            'mail' => $this->when(isset($this['mail']), fn () => $this['mail']),
         ];
     }
 }

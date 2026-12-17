@@ -9,14 +9,17 @@ use App\Mail\PromotionalOfferMail;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\CustomerService;
+use App\Services\MailConfigService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 
 class AdminCustomerController extends Controller
 {
-    public function __construct(private readonly CustomerService $customers)
-    {
+    public function __construct(
+        private readonly CustomerService $customers,
+        private readonly MailConfigService $mailConfig,
+    ) {
     }
 
     public function index(Request $request): JsonResponse
@@ -79,6 +82,8 @@ class AdminCustomerController extends Controller
                     $recipients[$key] = $order->customer_name;
                 }
             });
+
+        $this->mailConfig->applyFromSettings();
 
         $sent = 0;
         $failed = 0;

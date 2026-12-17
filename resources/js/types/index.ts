@@ -253,4 +253,15 @@ export interface StoreSettings {
     shipping: string;
     terms: string;
   };
+  mail?: {
+    host: string;
+    port: number;
+    encryption: "ssl" | "tls" | "none";
+    username: string;
+    password?: string;
+    hasPassword?: boolean;
+    fromAddress: string;
+    fromName: string;
+    notificationEmail: string;
+  };
 }
