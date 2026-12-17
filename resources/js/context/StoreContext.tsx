@@ -68,6 +68,7 @@ import {
   apiAdminDeleteReview,
   apiAdminFaqs,
   apiAdminGovernorates,
+  apiAdminLogin,
   apiAdminModerateReview,
   apiAdminMoveFaq,
   apiAdminOrders,
@@ -623,7 +624,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const adminLogin = useCallback(async (email: string, password: string) => {
     try {
-      const res = await apiLogin({ email, password });
+      const res = await apiAdminLogin({ email: email.trim(), password });
       if (res.user.role !== "admin") {
         setToken(null);
         return false;

@@ -54,9 +54,10 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
     Route::get('store/settings', [StoreController::class, 'settings']);
     Route::get('store/governorates', [StoreController::class, 'governorates']);
 
-    // ── Auth (ضيوف) ──────────────────────────────────────────────────
+    // ── Auth (ضيوف وعملاء) ───────────────────────────────────────────
     Route::post('register', [AuthController::class, 'register'])->middleware('throttle:auth');
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:auth');
+    Route::post('admin/login', [AuthController::class, 'adminLogin'])->middleware('throttle:auth');
 
     // رفع إثبات الدفع (ضيوف وعملاء قبل إتمام الطلب — محدود بالمعدل)
     Route::post('checkout/upload-proof', [CheckoutController::class, 'uploadProof'])->middleware('throttle:uploads');

@@ -41,12 +41,23 @@ class AuthController extends Controller
         ], 201);
     }
 
-    /** تسجيل دخول (عميل أو أدمن) — الدور يحدد صلاحيات الـAdmin routes. */
+    /** تسجيل دخول عميل فقط — يرفض حسابات الأدمن لحماية بوابة العملاء. */
     public function login(LoginRequest $request): JsonResponse
+    {
+        return $this->attemptRoleLogin($request, 'customer');
+    }
+
+    /** تسجيل دخول أدمن فقط عبر مسار مستقل — يرفض حسابات العملاء. */
+    public function adminLogin(LoginRequest $request): JsonResponse
+    {
+        return $this->attemptRoleLogin($request, 'admin');
+    }
+
+    private function attemptRoleLogin(LoginRequest $request, string $requiredRole): JsonResponse
     {
         $user = User::where('email', $request->validated('email'))->first();
 
-        if (! $user || ! Hash::check($request->validated('password'), $user->password_hash)) {
+        if (! $user || $user->role !== $requiredRole || ! Hash::check($request->validated('password'), $user->password_hash)) {
             throw ValidationException::withMessages([
                 'email' => ['Invalid credentials.'],
             ]);

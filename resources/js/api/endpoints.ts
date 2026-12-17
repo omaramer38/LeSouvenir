@@ -192,6 +192,10 @@ export function apiLogin(body: { email: string; password: string }) {
   return api.post<{ token: string; user: ApiUser }>("/login", body);
 }
 
+export function apiAdminLogin(body: { email: string; password: string }) {
+  return api.post<{ token: string; user: ApiUser }>("/admin/login", body);
+}
+
 export function apiRegister(body: { name: string; email: string; phone?: string; password: string }) {
   return api.post<{ token: string; user: ApiUser }>("/register", body);
 }
