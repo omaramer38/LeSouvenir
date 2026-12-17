@@ -38,6 +38,7 @@ export interface Product {
   howToUse: string;
   safety: string;
   inStock: boolean;
+  stockQuantity?: number | null;
   collections: string[];
   featured?: boolean;
 }
@@ -234,9 +235,10 @@ export interface StoreSettings {
     governorates: GovernorateDelivery[];
   };
   payment: {
-    visa: boolean;
     instapay: boolean;
     vodafone: boolean;
+    instapayHandle?: string;
+    vodafoneNumber?: string;
   };
   homepage: {
     bannerImage: string;

@@ -39,6 +39,8 @@ class CheckoutController extends Controller
         //    الزبون المسجّل يُربط بحسابه، والضيف يبقى null، والـtoken غير الصالح يُعامَل كضيف.
         $user = $request->user() ?? Auth::guard('sanctum')->user();
 
+        $idempotencyKey = $request->header('Idempotency-Key') ?: $request->validated('idempotency_key');
+
         $order = $this->checkout->checkout(
             items: $request->validated('items'),
             customer: $request->validated('customer'),
@@ -48,7 +50,7 @@ class CheckoutController extends Controller
             proofPath: $request->validated('proof_path'),
             notes: $request->validated('notes'),
             userId: $user?->id, // ✋ من السياق فقط
-            idempotencyKey: null,
+            idempotencyKey: is_string($idempotencyKey) ? $idempotencyKey : null,
         );
 
         return (new OrderResource($order))->response()->setStatusCode(201);

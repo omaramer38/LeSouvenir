@@ -39,6 +39,7 @@ export function ProductDetails() {
   }
 
   const hasScents = product.availableScents && product.availableScents.length > 0;
+  const maxStock = product.stockQuantity !== null && product.stockQuantity !== undefined ? product.stockQuantity : Infinity;
   const images = product.images?.length ? product.images : [product.image];
   const related = products
     .filter((item) => item.category === product.category && item.id !== product.id)
@@ -75,7 +76,7 @@ export function ProductDetails() {
             initial={{ opacity: 0, y: -20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -20, scale: 0.95 }}
-            className="fixed top-20 left-1/2 z-50 -translate-x-1/2 flex items-center gap-3 rounded-full bg-[#1A0A0E] px-6 py-3 text-sm font-semibold text-white shadow-2xl border border-[#C9184A]/30"
+            className="fixed top-20 left-1/2 z-50 -translate-x-1/2 flex max-w-[90vw] items-center gap-3 rounded-full bg-[#1A0A0E] px-5 py-3 text-sm font-semibold text-white shadow-2xl border border-[#C9184A]/30"
           >
             <CheckCircle2 size={18} className="text-[#FF758F]" />
             <span>{successToast}</span>
@@ -188,8 +189,9 @@ export function ProductDetails() {
                 <span className="w-10 text-center text-sm font-bold text-foreground">{quantity}</span>
                 <button
                   type="button"
-                  onClick={() => setQuantity((q) => q + 1)}
-                  className="grid h-10 w-10 place-items-center rounded-lg text-foreground/70 transition hover:bg-[#FFF0EC] hover:text-[#C9184A] active:scale-95"
+                  onClick={() => setQuantity((q) => Math.min(maxStock, q + 1))}
+                  disabled={quantity >= maxStock}
+                  className="grid h-10 w-10 place-items-center rounded-lg text-foreground/70 transition hover:bg-[#FFF0EC] hover:text-[#C9184A] active:scale-95 disabled:opacity-40"
                   aria-label="Increase quantity"
                 >
                   <Plus size={16} />

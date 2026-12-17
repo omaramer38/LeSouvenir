@@ -13,7 +13,7 @@ import type { Product } from "../../types";
 import { formatCurrency } from "../../utils/format";
 
 export function AdminProducts() {
-  const { products, deleteProduct, applyProductDiscount, removeProductDiscount } = useStore();
+  const { products, deleteProduct, updateProductStock, applyProductDiscount, removeProductDiscount } = useStore();
   const [query, setQuery] = useState("");
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -216,11 +216,33 @@ export function AdminProducts() {
                 </div>
               </AdminTd>
               <AdminTd>
-                {product.inStock ? (
-                  <Badge tone="emerald">In Stock</Badge>
-                ) : (
-                  <Badge tone="neutral">Out of Stock</Badge>
-                )}
+                <div className="flex flex-col gap-1.5">
+                  {product.inStock ? (
+                    <Badge tone="emerald">
+                      {product.stockQuantity !== null && product.stockQuantity !== undefined
+                        ? `In Stock (${product.stockQuantity})`
+                        : "In Stock"}
+                    </Badge>
+                  ) : (
+                    <Badge tone="neutral">Out of Stock</Badge>
+                  )}
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder="∞"
+                    aria-label={`Stock quantity for ${product.name}`}
+                    defaultValue={product.stockQuantity ?? ""}
+                    key={`${product.id}-${product.stockQuantity ?? "unlimited"}`}
+                    onBlur={(e) => {
+                      const raw = e.target.value.trim();
+                      const next = raw === "" ? null : Math.max(0, Math.floor(Number(raw)));
+                      if (next !== (product.stockQuantity ?? null)) {
+                        void updateProductStock(product.id, next);
+                      }
+                    }}
+                    className="h-8 w-20 rounded-md border border-border bg-white px-2 text-xs font-semibold text-foreground outline-none focus:border-[#C9184A]"
+                  />
+                </div>
               </AdminTd>
               <AdminTd>
                 <div className="flex justify-end gap-2">

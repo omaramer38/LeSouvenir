@@ -268,7 +268,6 @@ export function AdminSettings() {
             <div className="grid gap-3">
               {(
                 [
-                  { id: "visa" as const, title: "Visa / Credit Card", copy: "Secure online card payments" },
                   { id: "instapay" as const, title: "InstaPay", copy: "Fast Egyptian instant bank transfer" },
                   { id: "vodafone" as const, title: "Vodafone Cash", copy: "Pay by mobile wallet via Vodafone Cash" },
                 ]
@@ -298,6 +297,20 @@ export function AdminSettings() {
                   </span>
                 </button>
               ))}
+            </div>
+            <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
+              <Field
+                label="InstaPay Address / Handle"
+                placeholder="e.g. lesouvenir@instapay"
+                value={payment.instapayHandle ?? ""}
+                onChange={(e) => setPayment({ ...payment, instapayHandle: e.target.value })}
+              />
+              <Field
+                label="Vodafone Cash Number"
+                placeholder="e.g. 01012345678"
+                value={payment.vodafoneNumber ?? ""}
+                onChange={(e) => setPayment({ ...payment, vodafoneNumber: e.target.value })}
+              />
             </div>
             <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
               <SavedToast visible={saved} />

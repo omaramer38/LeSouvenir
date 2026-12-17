@@ -111,8 +111,8 @@ export function ProductCard({ product, index = 0 }: { product: Product; index?: 
           <button
             type="button"
             onClick={() => scrollToIndex(activeIndex - 1)}
-            className={`absolute left-2 top-1/2 z-20 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[#1A0A0E] shadow-md transition-all duration-300 hover:bg-white active:scale-90 md:opacity-0 ${
-              hovered ? "md:opacity-100" : ""
+            className={`hidden md:grid absolute left-2 top-1/2 z-20 h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[#1A0A0E] shadow-md transition-all duration-300 hover:bg-white active:scale-90 opacity-0 ${
+              hovered ? "opacity-100" : ""
             }`}
             aria-label="Previous image"
           >
@@ -123,8 +123,8 @@ export function ProductCard({ product, index = 0 }: { product: Product; index?: 
           <button
             type="button"
             onClick={() => scrollToIndex(activeIndex + 1)}
-            className={`absolute right-2 top-1/2 z-20 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[#1A0A0E] shadow-md transition-all duration-300 hover:bg-white active:scale-90 md:opacity-0 ${
-              hovered ? "md:opacity-100" : ""
+            className={`hidden md:grid absolute right-2 top-1/2 z-20 h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[#1A0A0E] shadow-md transition-all duration-300 hover:bg-white active:scale-90 opacity-0 ${
+              hovered ? "opacity-100" : ""
             }`}
             aria-label="Next image"
           >

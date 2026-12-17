@@ -15,6 +15,7 @@ use App\Repositories\Contracts\ProductRepositoryInterface;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -35,7 +36,7 @@ use InvalidArgumentException;
  */
 class CheckoutService
 {
-    private const PAYMENT_METHODS = ['visa', 'instapay', 'vodafone'];
+    private const PAYMENT_METHODS = ['instapay', 'vodafone'];
 
     private const PROOF_REQUIRED_METHODS = ['instapay', 'vodafone'];
 
@@ -69,6 +70,13 @@ class CheckoutService
     ): Order {
         // تحقق سريع من المدخلات (لا Business Logic — منع البيانات الخبيثة فقط)
         $this->assertValidInput($items, $customer, $paymentMethod, $proofPath);
+
+        if ($idempotencyKey !== null && trim($idempotencyKey) !== '') {
+            $existingPayment = Payment::where('idempotency_key', mb_substr(trim($idempotencyKey), 0, 100))->first();
+            if ($existingPayment?->order) {
+                return $existingPayment->order->fresh(['items', 'payments', 'coupon', 'redemption']);
+            }
+        }
 
         return DB::transaction(function () use ($items, $customer, $paymentMethod, $governorateName, $couponCode, $proofPath, $notes, $userId, $idempotencyKey) {
             // 1) قفل صفوف المنتجات (SELECT ... FOR UPDATE) — أسعار ومخزون متسقان
@@ -339,6 +347,14 @@ class CheckoutService
             || str_contains($path, ':') || str_contains($path, '//')
             || ! preg_match(self::PROOF_PATH_PATTERN, $path)) {
             throw new InvalidArgumentException('Invalid payment proof path.');
+        }
+
+        if (! Storage::disk('local')->exists($path)) {
+            throw new InvalidArgumentException('The uploaded payment proof file could not be found. Please upload it again.');
+        }
+
+        if (Payment::where('proof_path', $path)->exists()) {
+            throw new InvalidArgumentException('This payment proof screenshot has already been used for another order.');
         }
     }
 }

@@ -43,6 +43,7 @@ export function ProductEditor({
     category: "Wax Melts" as ProductCategory,
     collection: "",
     inStock: true,
+    stockQuantity: "" as string,
     images: [] as string[],
   });
   const [scentMode, setScentMode] = useState<"all" | "specific">("all");
@@ -59,6 +60,7 @@ export function ProductEditor({
         category: product.category,
         collection: product.collections[0] ?? "",
         inStock: product.inStock,
+        stockQuantity: product.stockQuantity !== null && product.stockQuantity !== undefined ? String(product.stockQuantity) : "",
         images: product.images?.length ? product.images : [product.image],
       });
       const linkedIds = product.availableScents?.map((variant) => variant.id).filter(Boolean) ?? [];
@@ -75,6 +77,7 @@ export function ProductEditor({
         category: "Wax Melts",
         collection: presetCollection ?? collections[0]?.name ?? "",
         inStock: true,
+        stockQuantity: "",
         images: [],
       });
       setScentMode("all");
@@ -146,6 +149,11 @@ export function ProductEditor({
       howToUse: product?.howToUse ?? "Add product instructions before publishing.",
       safety: product?.safety ?? "Add safety guidance before publishing.",
       inStock: form.inStock,
+      stockQuantity: !form.inStock
+        ? 0
+        : form.stockQuantity.trim() === ""
+          ? null
+          : Math.max(0, Math.floor(Number(form.stockQuantity))),
       collections: form.collection ? [form.collection] : [],
       featured: product?.featured ?? false,
       originalPrice: product?.originalPrice,
@@ -230,15 +238,21 @@ export function ProductEditor({
         </div>
 
         <div>
-          <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-[#C9184A]">Status</p>
-          <div className="flex flex-wrap gap-2">
+          <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-[#C9184A]">Status &amp; Stock</p>
+          <div className="flex flex-wrap items-center gap-3">
             {(["In Stock", "Out of Stock"] as const).map((label) => {
               const value = label === "In Stock";
               return (
                 <button
                   key={label}
                   type="button"
-                  onClick={() => setForm({ ...form, inStock: value })}
+                  onClick={() =>
+                    setForm({
+                      ...form,
+                      inStock: value,
+                      stockQuantity: !value ? "0" : form.stockQuantity === "0" ? "" : form.stockQuantity,
+                    })
+                  }
                   className={`rounded-full px-5 py-2.5 text-sm font-bold transition active:scale-95 ${
                     form.inStock === value
                       ? value
@@ -252,6 +266,24 @@ export function ProductEditor({
                 </button>
               );
             })}
+            <div className="min-w-[190px] flex-1">
+              <Field
+                label="Stock Quantity (blank = unlimited)"
+                type="number"
+                min={0}
+                placeholder="Unlimited"
+                value={form.stockQuantity}
+                onChange={(event) => {
+                  const val = event.target.value;
+                  const num = val.trim() === "" ? null : Math.max(0, Math.floor(Number(val)));
+                  setForm({
+                    ...form,
+                    stockQuantity: val,
+                    inStock: num === null ? true : num > 0,
+                  });
+                }}
+              />
+            </div>
           </div>
         </div>
 

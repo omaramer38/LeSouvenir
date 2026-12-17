@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { User, MapPin, CreditCard, ShoppingBag, CheckCircle2, ShieldCheck, ArrowRight, Tag, ImagePlus, X, Upload } from "lucide-react";
+import { Link } from "react-router";
 import { useStore } from "../../context/StoreContext";
+import { apiValidateCoupon } from "../../api/endpoints";
 import type { CustomerAddress, CustomerContact, PaymentMethod } from "../../types";
 import { AddressForm } from "./AddressForm";
 import { PaymentMethodSelector } from "./PaymentMethodSelector";
@@ -8,18 +10,16 @@ import { formatCurrency, paymentMethodLabel } from "../../utils/format";
 import { Field, TextArea } from "../ui/Field";
 import { Button } from "../ui/Button";
 
-const SCREENSHOT_TYPES = ["image/jpeg", "image/png"];
-// Kept small (2 MB) because the screenshot is stored with the order in browser storage.
+const SCREENSHOT_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const SCREENSHOT_MAX_BYTES = 2 * 1024 * 1024; // 2 MB
 
 export function CheckoutForm() {
-  const { cart, cartTotal, clearCart, currentUser, settings, placeOrder, discounts, collections, uploadProof } = useStore();
+  const { cart, cartTotal, clearCart, currentUser, settings, placeOrder, uploadProof } = useStore();
 
   const initialPayment = useMemo<PaymentMethod>(() => {
-    if (settings.payment.visa) return "visa";
     if (settings.payment.instapay) return "instapay";
     if (settings.payment.vodafone) return "vodafone";
-    return "visa";
+    return "instapay";
   }, [settings.payment]);
 
   const [contact, setContact] = useState<CustomerContact>({
@@ -41,31 +41,36 @@ export function CheckoutForm() {
   const [paymentScreenshot, setPaymentScreenshot] = useState("");
   // مسار الإثبات المخزن (من طبقة الرفع) — يُرسل للـCheckout بدل الـBase64
   const [proofPath, setProofPath] = useState("");
+  const [uploadingProof, setUploadingProof] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState("");
   const [orderSubmitted, setOrderSubmitted] = useState(false);
   const [placedOrderId, setPlacedOrderId] = useState("");
   const screenshotInputRef = useRef<HTMLInputElement>(null);
+  const idempotencyKeyRef = useRef<string>(
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `ls-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+  );
 
   const screenshotRequired = paymentMethod === "instapay" || paymentMethod === "vodafone";
 
-  // Screenshots only make sense for proof-of-payment methods — drop it if the customer switches to card.
-  useEffect(() => {
-    if (paymentMethod === "visa") {
-      setPaymentScreenshot("");
-      setErrors((current) => {
-        const next = { ...current };
-        delete next.paymentScreenshot;
-        return next;
-      });
-    }
-  }, [paymentMethod]);
-
   // Discount code state
   const [discountInput, setDiscountInput] = useState("");
+  const [validatingCoupon, setValidatingCoupon] = useState(false);
   const [discountMessage, setDiscountMessage] = useState<{ type: "ok" | "error"; text: string } | null>(null);
   const [appliedDiscount, setAppliedDiscount] = useState<{ code: string; amount: number } | null>(null);
+
+  // Reset applied discount if cart changes so amounts stay accurate
+  useEffect(() => {
+    if (appliedDiscount) {
+      setAppliedDiscount(null);
+      setDiscountMessage(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cartTotal]);
 
   const shippingFee = useMemo(() => {
     if (!address.governorate) return 0;
@@ -78,60 +83,27 @@ export function CheckoutForm() {
   const shipping = cart.length > 0 && !freeShipping ? shippingFee : 0;
   const grandTotal = Math.max(0, cartTotal - (appliedDiscount?.amount ?? 0) + shipping);
 
-  const applyDiscount = () => {
+  const applyDiscount = async () => {
     const code = discountInput.trim();
-    if (!code) return;
+    if (!code || cart.length === 0) return;
 
-    const discount = discounts.find((d) => d.code.toLowerCase() === code.toLowerCase() && d.active);
-    if (!discount) {
+    setValidatingCoupon(true);
+    setDiscountMessage(null);
+    try {
+      const res = await apiValidateCoupon(
+        code,
+        cart.map((item) => ({ product_id: item.product.id, quantity: item.quantity })),
+      );
+      const amount = Number(res.discount_amount) || 0;
+      setAppliedDiscount({ code: res.code, amount });
+      setDiscountMessage({ type: "ok", text: `Code ${res.code} applied — you saved ${formatCurrency(amount)}!` });
+    } catch (err) {
       setAppliedDiscount(null);
-      setDiscountMessage({ type: "error", text: "This code isn't valid or has been deactivated." });
-      return;
+      const message = err instanceof Error && err.message ? err.message : "This code isn't valid or has been deactivated.";
+      setDiscountMessage({ type: "error", text: message });
+    } finally {
+      setValidatingCoupon(false);
     }
-    if (discount.expiresAt && new Date(`${discount.expiresAt}T23:59:59`) < new Date()) {
-      setAppliedDiscount(null);
-      setDiscountMessage({ type: "error", text: "This code has expired." });
-      return;
-    }
-    if (discount.usageLimit !== undefined && discount.usedCount >= discount.usageLimit) {
-      setAppliedDiscount(null);
-      setDiscountMessage({ type: "error", text: "This code has reached its usage limit." });
-      return;
-    }
-    if (discount.minOrder && cartTotal < discount.minOrder) {
-      setAppliedDiscount(null);
-      setDiscountMessage({
-        type: "error",
-        text: `This code requires a minimum order of ${formatCurrency(discount.minOrder)}.`,
-      });
-      return;
-    }
-    if (discount.appliesTo === "products") {
-      const applies = cart.some((item) => discount.productIds.includes(item.product.id));
-      if (!applies) {
-        setAppliedDiscount(null);
-        setDiscountMessage({ type: "error", text: "This code doesn't apply to the products in your cart." });
-        return;
-      }
-    }
-    if (discount.appliesTo === "collections") {
-      const collectionNames = discount.collectionIds
-        .map((id) => collections.find((c) => c.id === id)?.name)
-        .filter(Boolean);
-      const applies = cart.some((item) => item.product.collections.some((col) => collectionNames.includes(col)));
-      if (!applies) {
-        setAppliedDiscount(null);
-        setDiscountMessage({ type: "error", text: "This code doesn't apply to the items in your cart." });
-        return;
-      }
-    }
-
-    const amount =
-      discount.type === "percentage"
-        ? Math.round(cartTotal * discount.value) / 100
-        : Math.min(discount.value, cartTotal);
-    setAppliedDiscount({ code: discount.code, amount });
-    setDiscountMessage({ type: "ok", text: `Code ${discount.code} applied — you saved ${formatCurrency(amount)}!` });
   };
 
   const validate = () => {
@@ -163,8 +135,10 @@ export function CheckoutForm() {
       newErrors.streetAddress = "Street address is required.";
     }
 
-    if (screenshotRequired && !paymentScreenshot) {
-      newErrors.paymentScreenshot = "Please upload a screenshot of your payment to confirm the order.";
+    if (screenshotRequired && (!paymentScreenshot || !proofPath)) {
+      newErrors.paymentScreenshot = uploadingProof
+        ? "Please wait for your payment screenshot to finish uploading."
+        : "Please upload a screenshot of your payment to confirm the order.";
     }
 
     setErrors(newErrors);
@@ -176,7 +150,7 @@ export function CheckoutForm() {
     if (!SCREENSHOT_TYPES.includes(file.type)) {
       setErrors((current) => ({
         ...current,
-        paymentScreenshot: "Only JPG, JPEG, and PNG images are accepted.",
+        paymentScreenshot: "Only JPG, JPEG, PNG, and WEBP images are accepted.",
       }));
       return;
     }
@@ -191,6 +165,8 @@ export function CheckoutForm() {
     const reader = new FileReader();
     reader.onload = () => setPaymentScreenshot(String(reader.result));
     reader.readAsDataURL(file);
+    setProofPath("");
+    setUploadingProof(true);
     setErrors((current) => {
       const next = { ...current };
       delete next.paymentScreenshot;
@@ -206,6 +182,8 @@ export function CheckoutForm() {
         ...current,
         paymentScreenshot: "Upload failed — please try again.",
       }));
+    } finally {
+      setUploadingProof(false);
     }
   };
 
@@ -213,13 +191,14 @@ export function CheckoutForm() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setSubmitError("");
     if (!validate()) {
-      // Scroll to top of form smoothly to show errors
       window.scrollTo({ top: 150, behavior: "smooth" });
       return;
     }
 
+    setSubmitting(true);
     try {
       const newId = await placeOrder({
         customer: `${contact.firstName} ${contact.lastName}`.trim(),
@@ -237,6 +216,7 @@ export function CheckoutForm() {
         items: cart.reduce((sum, item) => sum + item.quantity, 0),
         paymentMethod,
         proofPath: proofPath || undefined,
+        idempotencyKey: idempotencyKeyRef.current,
         orderedItems: cart.map((item) => ({
           productId: item.product.id,
           productName: item.product.name,
@@ -252,10 +232,11 @@ export function CheckoutForm() {
       setOrderSubmitted(true);
       clearCart();
     } catch (error) {
-      // رسالة آمنة عامة — لا تفاصيل استثناءات داخلية
       const message = error instanceof Error && error.message ? error.message : "Unable to place your order. Please try again.";
       setSubmitError(message);
       window.scrollTo({ top: 150, behavior: "smooth" });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -270,7 +251,7 @@ export function CheckoutForm() {
           Your order <span className="font-bold text-[#C9184A]">{placedOrderId}</span> has been successfully placed.
         </p>
         <p className="mt-2 text-sm text-foreground/60 max-w-md mx-auto">
-          We have sent a confirmation email to <span className="font-semibold">{contact.email}</span>. Every piece will be hand-packed with care.
+          Your order has been received and we are reviewing your payment. Every piece will be hand-packed with care.
         </p>
 
         <div className="mt-8 rounded-2xl border border-border bg-[#FFF8F5] p-6 text-left max-w-lg mx-auto shadow-sm space-y-4">
@@ -308,6 +289,23 @@ export function CheckoutForm() {
             </div>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (cart.length === 0) {
+    return (
+      <div className="mx-auto max-w-xl px-6 py-24 text-center">
+        <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[#FFF0EC] text-[#C9184A]">
+          <ShoppingBag size={28} />
+        </div>
+        <h1 className="mt-5 font-display text-3xl font-bold text-foreground">Your shopping bag is empty</h1>
+        <p className="mt-2 text-sm text-foreground/60">
+          Add your favorite candles, wax melts, or gift sets before checking out.
+        </p>
+        <Link to="/shop" className="mt-6 inline-flex">
+          <Button size="lg">Browse Shop</Button>
+        </Link>
       </div>
     );
   }
@@ -448,6 +446,7 @@ export function CheckoutForm() {
                       type="button"
                       onClick={() => {
                         setPaymentScreenshot("");
+                        setProofPath("");
                         setErrors((current) => {
                           const next = { ...current };
                           delete next.paymentScreenshot;
@@ -473,7 +472,7 @@ export function CheckoutForm() {
                 <input
                   ref={screenshotInputRef}
                   type="file"
-                  accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                   className="hidden"
                   onChange={(event) => handleScreenshot(event.target.files?.[0])}
                 />
@@ -533,8 +532,15 @@ export function CheckoutForm() {
                       placeholder="e.g. WELCOME10"
                       className="h-10 min-w-0 flex-1 rounded-md border border-border bg-white px-3 text-sm font-bold uppercase outline-none focus:border-[#C9184A] focus:ring-2 focus:ring-[#C9184A]/15"
                     />
-                    <Button variant="outline" size="sm" className="min-h-10" onClick={applyDiscount}>
-                      Apply
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="min-h-10"
+                      onClick={applyDiscount}
+                      disabled={validatingCoupon || !discountInput.trim()}
+                    >
+                      {validatingCoupon ? "..." : "Apply"}
                     </Button>
                   </div>
                   {discountMessage && (
@@ -582,9 +588,9 @@ export function CheckoutForm() {
                   type="submit"
                   size="lg"
                   className="mt-6 hidden w-full justify-center lg:flex"
-                  disabled={cart.length === 0}
+                  disabled={cart.length === 0 || submitting || uploadingProof}
                 >
-                  <span>Place Order</span>
+                  <span>{submitting ? "Placing Order..." : uploadingProof ? "Uploading Proof..." : "Place Order"}</span>
                   <ArrowRight size={18} />
                 </Button>
 
@@ -605,8 +611,14 @@ export function CheckoutForm() {
             <p className="text-[11px] font-bold uppercase tracking-wider text-foreground/50">Total</p>
             <p className="font-display text-lg font-bold text-[#C9184A]">{formatCurrency(grandTotal)}</p>
           </div>
-          <Button type="submit" form="checkout-form" size="lg" className="flex-1 justify-center">
-            Place Order <ArrowRight size={17} />
+          <Button
+            type="submit"
+            form="checkout-form"
+            size="lg"
+            className="flex-1 justify-center"
+            disabled={submitting || uploadingProof}
+          >
+            {submitting ? "Placing Order..." : uploadingProof ? "Uploading Proof..." : "Place Order"} <ArrowRight size={17} />
           </Button>
         </div>
       )}

@@ -8,7 +8,7 @@ import { Field } from "../components/ui/Field";
 export function AdminLogin() {
   const { adminLogin } = useStore();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ email: "admin@lesouvenir.com", password: "" });
+  const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {

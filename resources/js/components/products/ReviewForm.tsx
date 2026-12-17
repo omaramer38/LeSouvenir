@@ -6,18 +6,19 @@ import type { Product } from "../../types";
 import { Button } from "../ui/Button";
 
 export function ReviewForm({ product }: { product: Product }) {
-  const { addReview, currentUser } = useStore();
+  const { addReview, currentUser, openAuthModal } = useStore();
   const [author, setAuthor] = useState(currentUser ? `${currentUser.firstName} ${currentUser.lastName}`.trim() : "");
   const [rating, setRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [body, setBody] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!author.trim()) {
-      setError("Please add your name.");
+    if (!currentUser) {
+      openAuthModal("login");
       return;
     }
     if (rating === 0) {
@@ -29,11 +30,24 @@ export function ReviewForm({ product }: { product: Product }) {
       return;
     }
     setError("");
-    addReview({ author: author.trim(), product: product.name, productId: product.id, rating, body: body.trim() });
-    setSuccess(true);
-    setBody("");
-    setRating(0);
-    setTimeout(() => setSuccess(false), 5000);
+    setSubmitting(true);
+    try {
+      await addReview({
+        author: author.trim() || `${currentUser.firstName} ${currentUser.lastName}`.trim(),
+        product: product.name,
+        productId: product.id,
+        rating,
+        body: body.trim(),
+      });
+      setSuccess(true);
+      setBody("");
+      setRating(0);
+      setTimeout(() => setSuccess(false), 5000);
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : "Unable to submit your review. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -92,8 +106,10 @@ export function ReviewForm({ product }: { product: Product }) {
 
         {error && <p className="text-sm font-semibold text-[#A43A3A]">{error}</p>}
 
-        <div className="flex items-center gap-4">
-          <Button type="submit">Submit review</Button>
+        <div className="flex flex-wrap items-center gap-4">
+          <Button type="submit" disabled={submitting}>
+            {!currentUser ? "Sign in to review" : submitting ? "Submitting..." : "Submit review"}
+          </Button>
           {success && (
             <motion.p
               initial={{ opacity: 0, x: -8 }}

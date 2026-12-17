@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\Customer\ReviewController;
 use App\Http\Controllers\Api\Customer\WishlistController;
 use App\Http\Controllers\Api\Public\CategoryController;
 use App\Http\Controllers\Api\Public\CollectionController;
+use App\Http\Controllers\Api\Public\CouponController;
 use App\Http\Controllers\Api\Public\FaqController;
 use App\Http\Controllers\Api\Public\ProductController;
 use App\Http\Controllers\Api\Public\ReviewController as PublicReviewController;
@@ -59,6 +60,9 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
 
     // رفع إثبات الدفع (ضيوف وعملاء قبل إتمام الطلب — محدود بالمعدل)
     Route::post('checkout/upload-proof', [CheckoutController::class, 'uploadProof'])->middleware('throttle:uploads');
+
+    // معاينة صلاحية كوبون الخصم قبل إتمام الطلب
+    Route::post('coupons/validate', [CouponController::class, 'validateCode'])->middleware('throttle:checkout');
 
     // ── Checkout (ضيوف وعملاء) — user_id يُضبط من auth فقط إن وُجد ──
     Route::post('checkout', [CheckoutController::class, 'store'])->middleware('throttle:checkout');

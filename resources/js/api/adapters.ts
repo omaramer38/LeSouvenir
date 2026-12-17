@@ -106,6 +106,7 @@ export function adaptProduct(apiProduct: ApiProduct): Product {
     howToUse: apiProduct.how_to_use ?? "",
     safety: apiProduct.safety ?? "",
     inStock: stock === null ? true : stock > 0,
+    stockQuantity: stock,
     collections: (apiProduct.collections ?? []).map((collection) => collection.name),
     featured: apiProduct.is_featured,
   };

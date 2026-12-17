@@ -242,6 +242,16 @@ export function apiPublicGovernorates() {
   return api.get<ApiPagination<ApiGovernorate>>("/store/governorates?per_page=100");
 }
 
+export function apiValidateCoupon(code: string, items: { product_id: number; quantity: number }[]) {
+  return api.post<{
+    valid: boolean;
+    code: string;
+    type: "percentage" | "fixed";
+    value: number;
+    discount_amount: string | number;
+  }>("/coupons/validate", { code, items });
+}
+
 // ── Checkout ──────────────────────────────────────────────────────────────
 
 export interface CheckoutPayload {
@@ -255,11 +265,12 @@ export interface CheckoutPayload {
     district?: string;
     street_address?: string;
   };
-  payment_method: "visa" | "instapay" | "vodafone";
+  payment_method: "instapay" | "vodafone";
   governorate?: string;
   coupon_code?: string;
   notes?: string;
   proof_path?: string;
+  idempotency_key?: string;
 }
 
 export function apiCheckout(payload: CheckoutPayload) {
@@ -335,6 +346,10 @@ export function apiAdminUpdateProduct(productId: number, payload: Partial<AdminP
 
 export function apiAdminDeleteProduct(productId: number) {
   return api.del<{ message: string }>(`/admin/products/${productId}`);
+}
+
+export function apiAdminUpdateStock(productId: number, stockQuantity: number | null) {
+  return api.put<{ data: ApiProduct }>(`/admin/products/${productId}/stock`, { stock_quantity: stockQuantity });
 }
 
 export function apiAdminApplyDiscount(productIds: number[], percent: number) {

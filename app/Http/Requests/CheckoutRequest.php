@@ -36,10 +36,11 @@ class CheckoutRequest extends FormRequest
             'customer.district' => ['nullable', 'string', 'max:100'],
             'customer.street_address' => ['nullable', 'string', 'max:255'],
 
-            'payment_method' => ['required', 'string', 'in:visa,instapay,vodafone'],
+            'payment_method' => ['required', 'string', 'in:instapay,vodafone'],
             'governorate' => ['nullable', 'string', 'max:100'],
             'coupon_code' => ['nullable', 'string', 'max:50'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'idempotency_key' => ['nullable', 'string', 'max:100'],
 
             // proof_path: مسار صادر عن طبقة الرفع (UploadProofRequest) — نمط مسار صورة نسبي فقط
             'proof_path' => ['nullable', 'string', 'max:500', 'regex:/^[a-zA-Z0-9_\-]+(?:\/[a-zA-Z0-9_\-]+)*\.(?:jpg|jpeg|png|webp)$/'],

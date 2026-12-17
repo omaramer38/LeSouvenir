@@ -6,20 +6,28 @@ import { Button } from "../ui/Button";
 import { formatDate } from "../../utils/format";
 
 export function ReviewsSection() {
-  const { reviews, addReview, currentUser } = useStore();
+  const { reviews, products, addReview, currentUser, openAuthModal } = useStore();
   const approved = reviews.filter((review) => review.status === "Approved").slice(0, 6);
 
   const [author, setAuthor] = useState(currentUser ? `${currentUser.firstName} ${currentUser.lastName}`.trim() : "");
+  const [selectedProductId, setSelectedProductId] = useState<number | "">("");
   const [rating, setRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [body, setBody] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!author.trim()) {
-      setError("Please add your name.");
+    if (!currentUser) {
+      openAuthModal("login");
+      return;
+    }
+    const targetProductId = selectedProductId || products[0]?.id;
+    const targetProduct = products.find((p) => p.id === targetProductId);
+    if (!targetProduct) {
+      setError("Please select a product to review.");
       return;
     }
     if (rating === 0) {
@@ -31,11 +39,24 @@ export function ReviewsSection() {
       return;
     }
     setError("");
-    addReview({ author: author.trim(), product: "Le Souvenir", rating, body: body.trim() });
-    setSuccess(true);
-    setBody("");
-    setRating(0);
-    setTimeout(() => setSuccess(false), 5000);
+    setSubmitting(true);
+    try {
+      await addReview({
+        author: author.trim() || `${currentUser.firstName} ${currentUser.lastName}`.trim(),
+        product: targetProduct.name,
+        productId: targetProduct.id,
+        rating,
+        body: body.trim(),
+      });
+      setSuccess(true);
+      setBody("");
+      setRating(0);
+      setTimeout(() => setSuccess(false), 5000);
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : "Unable to submit your review.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -51,6 +72,20 @@ export function ReviewsSection() {
           </p>
 
           <form onSubmit={submit} className="mt-7 grid gap-4 rounded-2xl border border-border bg-card p-6 shadow-sm">
+            {products.length > 0 && (
+              <label className="grid gap-1.5 text-sm font-semibold text-foreground">
+                Product
+                <select
+                  value={selectedProductId || products[0]?.id || ""}
+                  onChange={(e) => setSelectedProductId(Number(e.target.value))}
+                  className="min-h-11 rounded-md border border-border bg-white px-3 text-sm font-normal outline-none transition focus:border-[#C9184A] focus:ring-2 focus:ring-[#C9184A]/15"
+                >
+                  {products.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="grid gap-1.5 text-sm font-semibold text-foreground">
               Your name
               <input
@@ -98,8 +133,10 @@ export function ReviewsSection() {
 
             {error && <p className="text-sm font-semibold text-[#A43A3A]">{error}</p>}
 
-            <div className="flex items-center gap-4">
-              <Button type="submit">Submit review</Button>
+            <div className="flex flex-wrap items-center gap-4">
+              <Button type="submit" disabled={submitting}>
+                {!currentUser ? "Sign in to review" : submitting ? "Submitting..." : "Submit review"}
+              </Button>
               {success && (
                 <motion.p
                   initial={{ opacity: 0, x: -8 }}

@@ -1,4 +1,4 @@
-import { Banknote, CreditCard, Zap, Check } from "lucide-react";
+import { Banknote, Zap, Check } from "lucide-react";
 import type { PaymentMethod } from "../../types";
 import { useStore } from "../../context/StoreContext";
 
@@ -10,20 +10,21 @@ interface PaymentMethodSelectorProps {
 export function PaymentMethodSelector({ selected, onSelect }: PaymentMethodSelectorProps) {
   const { settings } = useStore();
 
-  const methods: { id: PaymentMethod; title: string; subtitle: string; icon: typeof CreditCard; badge?: string }[] = [
-    {
-      id: "visa",
-      title: "Visa / Credit Card",
-      subtitle: "Secure online payment via credit or debit card",
-      icon: CreditCard,
-      badge: "Instant",
-    },
+  const methods: {
+    id: "instapay" | "vodafone";
+    title: string;
+    subtitle: string;
+    icon: typeof Zap;
+    badge?: string;
+    accountInfo?: string;
+  }[] = [
     {
       id: "instapay",
       title: "InstaPay",
       subtitle: "Fast instant transfer using your Egyptian bank account or InstaPay address",
       icon: Zap,
       badge: "Popular in Egypt",
+      accountInfo: settings.payment.instapayHandle?.trim() || undefined,
     },
     {
       id: "vodafone",
@@ -31,6 +32,7 @@ export function PaymentMethodSelector({ selected, onSelect }: PaymentMethodSelec
       subtitle: "Pay instantly from your Vodafone Cash mobile wallet",
       icon: Banknote,
       badge: "Mobile wallet",
+      accountInfo: settings.payment.vodafoneNumber?.trim() || undefined,
     },
   ];
   const visibleMethods = methods.filter((method) => settings.payment[method.id]);
@@ -89,10 +91,13 @@ export function PaymentMethodSelector({ selected, onSelect }: PaymentMethodSelec
             <p className="mt-3 text-xs text-foreground/65 leading-5">{method.subtitle}</p>
 
             {isSelected && (
-              <div className="mt-3 border-t border-[#C9184A]/20 pt-2 text-[11px] font-semibold text-[#2F6F73]">
-                {method.id === "visa"
-                  ? "🔒 Encrypted card checkout ready for gateway integration."
-                  : "📲 After placing your order, upload a screenshot of your payment below."}
+              <div className="mt-3 border-t border-[#C9184A]/20 pt-2 text-[11px] font-semibold text-[#2F6F73] space-y-1">
+                {method.accountInfo && (
+                  <p className="text-xs font-bold text-foreground">
+                    Transfer to: <span className="select-all text-[#C9184A]">{method.accountInfo}</span>
+                  </p>
+                )}
+                <p>📲 Transfer the total amount and upload a screenshot of your payment below.</p>
               </div>
             )}
           </div>

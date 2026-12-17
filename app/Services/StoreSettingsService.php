@@ -42,9 +42,10 @@ class StoreSettingsService
             'freeShippingAbove' => 500,
         ],
         'payment' => [
-            'visa' => true,
             'instapay' => true,
             'vodafone' => true,
+            'instapayHandle' => '',
+            'vodafoneNumber' => '',
         ],
         'homepage' => [
             'bannerImage' => '',

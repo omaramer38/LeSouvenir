@@ -84,6 +84,7 @@ import {
   apiAdminUpdateOrderStatus,
   apiAdminUpdateProduct,
   apiAdminUpdateSettings,
+  apiAdminUpdateStock,
   apiAdminUploadProductImage,
   apiCheckout,
   apiCreateReview,
@@ -99,6 +100,7 @@ import {
   apiPublicReviews,
   apiPublicSettings,
   apiRegister,
+  apiUpdateProfile,
   apiUploadProof,
   apiWishlist,
   apiWishlistToggle,
@@ -124,6 +126,7 @@ interface PlaceOrderData {
   paymentScreenshot?: string;
   /** مسار إثبات الدفع من طبقة الرفع (uploadProof) — لا يُقبل مسار اعتباطي. */
   proofPath?: string;
+  idempotencyKey?: string;
   orderedItems?: OrderItemDetail[];
 }
 
@@ -164,6 +167,7 @@ interface StoreContextValue {
   addProduct: (product: Omit<Product, "id" | "slug">) => Promise<void>;
   updateProduct: (product: Product) => Promise<void>;
   deleteProduct: (id: number) => Promise<void>;
+  updateProductStock: (id: number, stockQuantity: number | null) => Promise<void>;
   applyProductDiscount: (ids: number[], percent: number) => Promise<void>;
   removeProductDiscount: (ids: number[]) => Promise<void>;
 
@@ -192,7 +196,7 @@ interface StoreContextValue {
   toggleNoteArchive: (id: string) => void;
 
   // Reviews
-  addReview: (data: { author: string; product: string; productId?: number; rating: number; body: string }) => void;
+  addReview: (data: { author: string; product: string; productId?: number; rating: number; body: string }) => Promise<void>;
   updateReviewStatus: (id: string, status: Review["status"]) => Promise<void>;
   deleteReview: (id: string) => Promise<void>;
 
@@ -219,6 +223,7 @@ interface StoreContextValue {
   // Customer Auth
   loginCustomer: (email: string, password: string) => Promise<boolean>;
   registerCustomer: (details: { email: string; firstName: string; lastName: string; password?: string }) => Promise<boolean>;
+  updateCustomerProfile: (data: { name: string; phone?: string; email?: string }) => Promise<void>;
   logoutCustomer: () => void;
   openAuthModal: (mode?: "login" | "register") => void;
   closeAuthModal: () => void;
@@ -271,9 +276,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [faqs, setFaqs] = useState<FAQItem[]>(seedFaqs);
   const [scents, setScents] = useState<Scent[]>(seedScents);
   const [settings, setSettings] = useState<StoreSettings>(seedSettings);
-  const [reviews, setReviews] = useState<Review[]>(seedReviews);
-  const [orders, setOrders] = useState<Order[]>(seedOrders);
-  const [customers, setCustomers] = useState<Customer[]>(seedCustomers);
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
 
   /** فترة استطلاع لوحة الأدمن — خفيف: طلبان (orders + customers) كل 30 ثانية أثناء تصفح الأدمن فقط. */
   const ADMIN_DASHBOARD_POLL_MS = 30_000;
@@ -285,7 +290,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     latestAdminCustomers.current = customers;
   }, [customers]);
-  const [discounts, setDiscounts] = useState<Discount[]>(seedDiscounts);
+  const [discounts, setDiscounts] = useState<Discount[]>([]);
   const [notes, setNotes] = useState<Note[]>(seedNotes);
   const [myOrders, setMyOrders] = useState<Order[]>([]);
 
@@ -305,8 +310,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   /** حارس استطلاع الأدمن: يُمنع التحديث الدوري فوق تعديل محلي جارٍ (تغيير حالة طلب...). */
   const adminOrdersMutating = useRef(false);
   /** آخر بيانات لوحة الأدمن المعروفة — للمقارنة في الاستطلاع دون إعادة إنشاء المؤقت. */
-  const latestAdminOrders = useRef<Order[]>(seedOrders);
-  const latestAdminCustomers = useRef<Customer[]>(seedCustomers);
+  const latestAdminOrders = useRef<Order[]>([]);
+  const latestAdminCustomers = useRef<Customer[]>([]);
   useEffect(() => {
     collectionIdByName.current = new Map(collections.map((collection) => [collection.name, Number(collection.id)]));
   }, [collections]);
@@ -611,6 +616,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setMyOrders([]);
   }, []);
 
+  const updateCustomerProfile = useCallback(async (data: { name: string; phone?: string; email?: string }) => {
+    const res = await apiUpdateProfile(data);
+    setCurrentUser(adaptUser(res.data));
+  }, []);
+
   const adminLogin = useCallback(async (email: string, password: string) => {
     try {
       const res = await apiLogin({ email, password });
@@ -661,12 +671,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           district: data.district,
           street_address: data.streetAddress,
         },
-        payment_method: (data.paymentMethod ?? "visa") as CheckoutPayload["payment_method"],
+        payment_method: (data.paymentMethod === "vodafone" ? "vodafone" : "instapay") as CheckoutPayload["payment_method"],
         // المحافظة تُرسل بالاسم الإنجليزي لمطابقة جدول المحافظات (الشحن من السيرفر)
         governorate: governorateEntry?.nameEn ?? data.governorate,
         coupon_code: data.discountCode,
         notes: data.notes,
         proof_path: data.proofPath,
+        idempotency_key: data.idempotencyKey,
       };
 
       const res = await apiCheckout(payload);
@@ -754,7 +765,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         discount_percent: product.discountPercent ?? null,
         image: images[0] ?? null,
         is_featured: product.featured ?? false,
-        stock_quantity: product.inStock ? null : 0,
+        stock_quantity: product.stockQuantity !== undefined ? product.stockQuantity : (product.inStock ? null : 0),
         burn_time: product.burnTime ?? null,
         ingredients: product.ingredients,
         how_to_use: product.howToUse,
@@ -802,7 +813,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         discount_percent: product.discountPercent ?? null,
         image: images[0] ?? null,
         is_featured: product.featured ?? false,
-        stock_quantity: product.inStock ? null : 0,
+        stock_quantity: product.stockQuantity !== undefined ? product.stockQuantity : (product.inStock ? null : 0),
         burn_time: product.burnTime ?? null,
         ingredients: product.ingredients,
         how_to_use: product.howToUse,
@@ -970,23 +981,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // ── Reviews ─────────────────────────────────────────────────────────────
 
+  const updateProductStock = useCallback(async (id: number, stockQuantity: number | null) => {
+    const res = await apiAdminUpdateStock(id, stockQuantity);
+    const updated = adaptProduct(res.data);
+    setProducts((current) => current.map((product) => (product.id === id ? updated : product)));
+  }, []);
+
   const addReview = useCallback(
-    (data: { author: string; product: string; productId?: number; rating: number; body: string }) => {
-      // العميل المصادق: تُرسل للـAPI (author_name/status من السيرفر). الضيف: محلي (demo).
-      if (currentUser && data.productId) {
-        apiCreateReview({ product_id: data.productId, rating: data.rating, body: data.body })
-          .then((res) => {
-            const review = adaptReview(res.data);
-            setReviews((current) => [review, ...current]);
-          })
-          .catch(() => {});
-        return;
+    async (data: { author: string; product: string; productId?: number; rating: number; body: string }) => {
+      if (!currentUser) {
+        throw new Error("Please sign in to submit a review.");
       }
-      const date = new Date().toISOString().slice(0, 10);
-      setReviews((current) => [
-        { id: `REV-${Math.floor(100 + Math.random() * 900)}`, ...data, status: "Pending", date },
-        ...current,
-      ]);
+      if (!data.productId) {
+        throw new Error("Please select a product to review.");
+      }
+      const res = await apiCreateReview({ product_id: data.productId, rating: data.rating, body: data.body });
+      const review = adaptReview(res.data);
+      setReviews((current) => [review, ...current]);
     },
     [currentUser],
   );
@@ -1306,6 +1317,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addProduct,
       updateProduct,
       deleteProduct,
+      updateProductStock,
       applyProductDiscount,
       removeProductDiscount,
       updateOrderStatus,
@@ -1340,6 +1352,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       updateSettings,
       loginCustomer,
       registerCustomer,
+      updateCustomerProfile,
       logoutCustomer,
       openAuthModal,
       closeAuthModal,
@@ -1377,6 +1390,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addProduct,
       updateProduct,
       deleteProduct,
+      updateProductStock,
       applyProductDiscount,
       removeProductDiscount,
       updateOrderStatus,
@@ -1411,6 +1425,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       updateSettings,
       loginCustomer,
       registerCustomer,
+      updateCustomerProfile,
       logoutCustomer,
       openAuthModal,
       closeAuthModal,

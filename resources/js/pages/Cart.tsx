@@ -63,10 +63,13 @@ export function Cart() {
                     <input
                       type="number"
                       min={1}
+                      max={item.product.stockQuantity ?? undefined}
                       value={item.quantity}
-                      onChange={(event) =>
-                        updateCartQuantity(item.product.id, Number(event.target.value), item.selectedScent)
-                      }
+                      onChange={(event) => {
+                        const raw = Number(event.target.value);
+                        const max = item.product.stockQuantity ?? Infinity;
+                        updateCartQuantity(item.product.id, Math.min(max, Math.max(1, raw)), item.selectedScent);
+                      }}
                       className="h-10 w-24 rounded-xl border border-border bg-white px-3 font-bold text-foreground text-center focus:border-[#C9184A] focus:outline-none"
                     />
                   </label>
@@ -79,7 +82,7 @@ export function Cart() {
           })}
         </div>
 
-        <aside className="h-fit rounded-2xl border border-border bg-card p-6 shadow-sm sticky top-24">
+        <aside className="h-fit rounded-2xl border border-border bg-card p-6 shadow-sm lg:sticky lg:top-24">
           <h2 className="font-display text-2xl font-bold text-foreground border-b border-border pb-4">
             Order Summary
           </h2>
