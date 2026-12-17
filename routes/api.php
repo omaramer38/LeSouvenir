@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\Admin\AdminAnalyticsController;
 use App\Http\Controllers\Api\Admin\AdminAuditLogController;
 use App\Http\Controllers\Api\Admin\AdminCategoryController;
 use App\Http\Controllers\Api\Admin\AdminCollectionController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\Api\Customer\CustomerController;
 use App\Http\Controllers\Api\Customer\OrderController;
 use App\Http\Controllers\Api\Customer\ReviewController;
 use App\Http\Controllers\Api\Customer\WishlistController;
+use App\Http\Controllers\Api\Public\AnalyticsController;
 use App\Http\Controllers\Api\Public\CategoryController;
 use App\Http\Controllers\Api\Public\CollectionController;
 use App\Http\Controllers\Api\Public\CouponController;
@@ -44,7 +46,10 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
     Route::get('products', [ProductController::class, 'index']);
     Route::get('products/featured', [ProductController::class, 'featured']);
     Route::get('products/{slug}/reviews', [ProductController::class, 'reviews']);
+    Route::post('products/{slug}/view', [AnalyticsController::class, 'recordProductView']);
     Route::get('products/{slug}', [ProductController::class, 'show']);
+
+    Route::post('analytics/visit', [AnalyticsController::class, 'recordVisit']);
 
     Route::get('categories', [CategoryController::class, 'index']);
     Route::get('collections', [CollectionController::class, 'index']);
@@ -163,6 +168,9 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         // Audit Logs — Read-only
         Route::get('audit-logs', [AdminAuditLogController::class, 'index']);
         Route::get('audit-logs/{log}', [AdminAuditLogController::class, 'show'])->whereNumber('log');
+
+        // Analytics — إحصائيات زوار المتجر ومشاهدات المنتجات
+        Route::get('analytics', [AdminAnalyticsController::class, 'summary']);
 
         // Uploads (صور المنتجات) — محدود بالمعدل
         Route::post('uploads/product-image', [AdminUploadController::class, 'productImage'])->middleware('throttle:uploads');

@@ -42,6 +42,7 @@ export interface ApiProduct {
   image: string | null;
   is_featured: boolean;
   stock_quantity: number | null;
+  views_count?: number;
   burn_time: string | null;
   ingredients: string | null;
   how_to_use: string | null;
@@ -254,6 +255,26 @@ export function apiValidateCoupon(code: string, items: { product_id: number; qua
     value: number;
     discount_amount: string | number;
   }>("/coupons/validate", { code, items });
+}
+
+export function apiRecordVisit(visitorId: string, path: string) {
+  return api.post<{ recorded: boolean }>("/analytics/visit", { visitor_id: visitorId, path });
+}
+
+export function apiRecordProductView(slug: string) {
+  return api.post<{ recorded: boolean }>(`/products/${encodeURIComponent(slug)}/view`);
+}
+
+export interface ApiAdminAnalytics {
+  today_visitors: number;
+  last_7_days_visitors: number;
+  total_unique_visitors: number;
+  total_page_views: number;
+  top_products: { id: number; name: string; slug: string; views_count: number }[];
+}
+
+export function apiAdminAnalytics() {
+  return api.get<ApiAdminAnalytics>("/admin/analytics");
 }
 
 // ── Checkout ──────────────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BadgePercent, Edit2, Plus, Trash2, X } from "lucide-react";
+import { BadgePercent, Edit2, Eye, Plus, Trash2, X } from "lucide-react";
 import { AdminHeader } from "../../components/admin/AdminHeader";
 import { AdminModal } from "../../components/admin/AdminModal";
 import { AdminSearch } from "../../components/admin/AdminSearch";
@@ -174,6 +174,7 @@ export function AdminProducts() {
           <AdminTh>Collection</AdminTh>
           <AdminTh>Category</AdminTh>
           <AdminTh>Price</AdminTh>
+          <AdminTh>Views</AdminTh>
           <AdminTh>Status</AdminTh>
           <AdminTh className="text-right">Actions</AdminTh>
         </AdminTHead>
@@ -214,6 +215,12 @@ export function AdminProducts() {
                     </>
                   )}
                 </div>
+              </AdminTd>
+              <AdminTd>
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground/75">
+                  <Eye size={14} className="text-[#C9184A]" />
+                  {product.viewsCount ?? 0}
+                </span>
               </AdminTd>
               <AdminTd>
                 <div className="flex flex-col gap-1.5">

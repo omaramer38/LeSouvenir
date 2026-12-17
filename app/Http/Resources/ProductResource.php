@@ -28,6 +28,7 @@ class ProductResource extends JsonResource
             'image' => $this->image,
             'is_featured' => $this->is_featured,
             'stock_quantity' => $this->stock_quantity,
+            'views_count' => (int) ($this->views_count ?? 0),
             'burn_time' => $this->burn_time,
             'ingredients' => $this->ingredients,
             'how_to_use' => $this->how_to_use,

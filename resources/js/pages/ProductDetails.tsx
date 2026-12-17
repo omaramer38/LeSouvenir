@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, Heart, Minus, Plus, ShoppingBag, Star } from
 import { Link, useParams } from "react-router";
 import { motion, AnimatePresence } from "motion/react";
 import { useStore } from "../context/StoreContext";
+import { apiRecordProductView } from "../api/endpoints";
 import { formatCurrency } from "../utils/format";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
@@ -12,7 +13,7 @@ import { ReviewForm } from "../components/products/ReviewForm";
 
 export function ProductDetails() {
   const { slug } = useParams();
-  const { products, addToCart, toggleWishlist, wishlist } = useStore();
+  const { products, addToCart, toggleWishlist, wishlist, isAdmin, sessionReady } = useStore();
   const product = products.find((item) => item.slug === slug);
 
   const [selectedScent, setSelectedScent] = useState<string | null>(null);
@@ -26,6 +27,11 @@ export function ProductDetails() {
     setSelectedScent(null);
     setQuantity(1);
   }, [slug]);
+
+  useEffect(() => {
+    if (!sessionReady || isAdmin || !slug) return;
+    apiRecordProductView(slug).catch(() => {});
+  }, [slug, isAdmin, sessionReady]);
 
   if (!product) {
     return (

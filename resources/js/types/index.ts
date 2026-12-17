@@ -39,6 +39,7 @@ export interface Product {
   safety: string;
   inStock: boolean;
   stockQuantity?: number | null;
+  viewsCount?: number;
   collections: string[];
   featured?: boolean;
 }
