@@ -108,7 +108,26 @@
       <script type="application/ld+json">{!! json_encode($itemListSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
     @endif
 
-    <style>html, body { height: 100%; margin: 0; } #root { height: 100%; }</style>
+    <script>document.documentElement.classList.add('js');</script>
+    <style>
+      html, body { height: 100%; margin: 0; background-color: #FFF8F5; color: #1A0A0E; }
+      #root { height: 100%; }
+      html.js .ls-ssr-fallback { display: none; }
+      html:not(.js) #ls-boot-loader { display: none; }
+      #ls-boot-loader {
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #FFF8F5;
+        font-family: Georgia, serif;
+        color: #C9184A;
+        font-size: 1.25rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+      }
+      @keyframes ls-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+      #ls-boot-loader span { animation: ls-pulse 1.2s ease-in-out infinite; }
+    </style>
     @if (file_exists(public_path('hot')))
       {{-- Dev: الصفحة تُقدَّم من Blade وليس من Vite، فيُحقَن React Fast-Refresh preamble يدويًا (يُغفل في الإنتاج). --}}
       @php $hot = trim((string) file_get_contents(public_path('hot'))); @endphp
@@ -124,6 +143,8 @@
   </head>
   <body>
     <div id="root">
+      <div id="ls-boot-loader" aria-hidden="true"><span>Le Souvenir...</span></div>
+      <div class="ls-ssr-fallback">
       <header>
         <nav aria-label="Main navigation">
           <a href="{{ url('/') }}">Le Souvenir</a>
@@ -187,6 +208,7 @@
           <a href="{{ url('/terms') }}">Terms &amp; Conditions</a>
         </nav>
       </footer>
+      </div>
     </div>
   </body>
 </html>
