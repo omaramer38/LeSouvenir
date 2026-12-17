@@ -227,14 +227,6 @@ export function ProductDetails() {
               </motion.button>
             </div>
           </div>
-
-          {/* Care & Specifications */}
-          <div className="mt-8 border-t border-border pt-6 grid gap-3 text-sm leading-7 text-foreground/70">
-            <p><strong className="text-foreground">Burn Time:</strong> {product.burnTime ?? "Reusable accessory"}</p>
-            <p><strong className="text-foreground">Ingredients:</strong> {product.ingredients}</p>
-            <p><strong className="text-foreground">How to Use:</strong> {product.howToUse}</p>
-            <p><strong className="text-foreground">Safety:</strong> {product.safety}</p>
-          </div>
         </div>
       </section>
 
