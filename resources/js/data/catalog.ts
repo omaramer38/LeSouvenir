@@ -661,6 +661,7 @@ export const seedSettings: StoreSettings = {
     instagram: "lesouvenir",
     facebook: "lesouvenir",
     tiktok: "lesouvenir",
+    notificationEmail: "",
   },
   delivery: {
     defaultShippingCost: 65,

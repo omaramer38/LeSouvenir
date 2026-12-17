@@ -5,9 +5,13 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\OrderResource;
 use App\Http\Resources\UserResource;
+use App\Mail\PromotionalOfferMail;
+use App\Models\Order;
+use App\Models\User;
 use App\Services\CustomerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 
 class AdminCustomerController extends Controller
 {
@@ -40,5 +44,68 @@ class AdminCustomerController extends Controller
         return OrderResource::collection(
             $this->customers->orders($customerId, $this->perPage($request, 20))
         )->response();
+    }
+
+    /** إرسال بريد ترويجي / عرض جديد للعملاء (مسجّلين + ضيوف). */
+    public function sendOffer(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'subject' => ['required', 'string', 'max:150'],
+            'headline' => ['required', 'string', 'max:150'],
+            'message' => ['required', 'string', 'max:4000'],
+            'coupon_code' => ['nullable', 'string', 'max:50'],
+            'cta_text' => ['nullable', 'string', 'max:60'],
+        ]);
+
+        $recipients = [];
+
+        User::where('role', 'customer')
+            ->whereNotNull('email')
+            ->select(['name', 'email'])
+            ->get()
+            ->each(function ($user) use (&$recipients) {
+                $key = strtolower(trim($user->email));
+                if ($key !== '' && filter_var($key, FILTER_VALIDATE_EMAIL)) {
+                    $recipients[$key] = $user->name;
+                }
+            });
+
+        Order::whereNotNull('customer_email')
+            ->select(['customer_name', 'customer_email'])
+            ->get()
+            ->each(function ($order) use (&$recipients) {
+                $key = strtolower(trim((string) $order->customer_email));
+                if ($key !== '' && ! isset($recipients[$key]) && filter_var($key, FILTER_VALIDATE_EMAIL)) {
+                    $recipients[$key] = $order->customer_name;
+                }
+            });
+
+        $sent = 0;
+        $failed = 0;
+        $couponCode = isset($data['coupon_code']) && trim($data['coupon_code']) !== '' ? trim($data['coupon_code']) : null;
+        $ctaText = isset($data['cta_text']) && trim($data['cta_text']) !== '' ? trim($data['cta_text']) : 'Shop the Collection';
+
+        foreach ($recipients as $email => $name) {
+            try {
+                Mail::to($email)->send(new PromotionalOfferMail(
+                    emailSubject: trim($data['subject']),
+                    headline: trim($data['headline']),
+                    bodyText: trim($data['message']),
+                    couponCode: $couponCode,
+                    ctaText: $ctaText,
+                    customerName: $name ?: null,
+                ));
+                $sent++;
+            } catch (\Throwable $e) {
+                $failed++;
+                report($e);
+            }
+        }
+
+        return response()->json([
+            'sent' => $sent,
+            'failed' => $failed,
+            'total' => count($recipients),
+        ]);
     }
 }

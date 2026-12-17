@@ -134,6 +134,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
 
         // Customers
         Route::get('customers', [AdminCustomerController::class, 'index']);
+        Route::post('customers/send-offer', [AdminCustomerController::class, 'sendOffer']);
         Route::get('customers/{customer}', [AdminCustomerController::class, 'show'])->whereNumber('customer');
         Route::get('customers/{customer}/orders', [AdminCustomerController::class, 'orders'])->whereNumber('customer');
 

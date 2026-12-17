@@ -136,6 +136,13 @@ export function AdminSettings() {
               <Field label="Instagram" placeholder="@lesouvenir" value={contact.instagram} onChange={(e) => setContact({ ...contact, instagram: e.target.value })} />
               <Field label="Facebook" placeholder="lesouvenir" value={contact.facebook} onChange={(e) => setContact({ ...contact, facebook: e.target.value })} />
               <Field label="TikTok" placeholder="@lesouvenir" value={contact.tiktok} onChange={(e) => setContact({ ...contact, tiktok: e.target.value })} />
+              <Field
+                label="Order Notification Email"
+                type="email"
+                placeholder="orders@lesouvenir.store"
+                value={contact.notificationEmail ?? ""}
+                onChange={(e) => setContact({ ...contact, notificationEmail: e.target.value })}
+              />
             </div>
             <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
               <SavedToast visible={saved} />

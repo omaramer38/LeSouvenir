@@ -228,6 +228,7 @@ export interface StoreSettings {
     instagram: string;
     facebook: string;
     tiktok: string;
+    notificationEmail?: string;
   };
   delivery: {
     defaultShippingCost: number;

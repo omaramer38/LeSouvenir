@@ -386,6 +386,16 @@ export function apiAdminCustomers(params = "") {
   return api.get<ApiPagination<ApiUser>>(`/admin/customers?per_page=100${params}`);
 }
 
+export function apiAdminSendOfferEmail(payload: {
+  subject: string;
+  headline: string;
+  message: string;
+  coupon_code?: string;
+  cta_text?: string;
+}) {
+  return api.post<{ sent: number; failed: number; total: number }>("/admin/customers/send-offer", payload);
+}
+
 export function apiAdminCoupons() {
   return api.get<ApiPagination<ApiCoupon>>("/admin/coupons?per_page=100");
 }

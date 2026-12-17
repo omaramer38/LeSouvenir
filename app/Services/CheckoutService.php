@@ -5,16 +5,20 @@ namespace App\Services;
 use App\Exceptions\Domain\InsufficientStock;
 use App\Exceptions\Domain\InvalidCoupon;
 use App\Exceptions\Domain\ProductUnavailable;
+use App\Mail\NewOrderAdminNotification;
 use App\Models\Governorate;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\CouponRedemption;
+use App\Models\Setting;
+use App\Models\User;
 use App\Repositories\Contracts\CouponRepositoryInterface;
 use App\Repositories\Contracts\ProductRepositoryInterface;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -78,7 +82,7 @@ class CheckoutService
             }
         }
 
-        return DB::transaction(function () use ($items, $customer, $paymentMethod, $governorateName, $couponCode, $proofPath, $notes, $userId, $idempotencyKey) {
+        $order = DB::transaction(function () use ($items, $customer, $paymentMethod, $governorateName, $couponCode, $proofPath, $notes, $userId, $idempotencyKey) {
             // 1) قفل صفوف المنتجات (SELECT ... FOR UPDATE) — أسعار ومخزون متسقان
             $productIds = array_values(array_unique(array_column($items, 'product_id')));
             $lockedProducts = $this->products->findByIdsForUpdate($productIds);
@@ -152,6 +156,29 @@ class CheckoutService
 
             return $order->fresh(['items', 'payments', 'coupon', 'redemption']);
         });
+
+        $this->notifyAdminOfNewOrder($order);
+
+        return $order;
+    }
+
+    /** إرسال إشعار بريد إلكتروني للأدمن عند تأكيد طلب جديد (لا يوقف الطلب عند فشل الـSMTP). */
+    private function notifyAdminOfNewOrder(Order $order): void
+    {
+        try {
+            $contact = Setting::find('contact')?->value ?? [];
+            $adminEmail = trim((string) ($contact['notificationEmail'] ?? ''));
+            if ($adminEmail === '') {
+                $adminEmail = (string) (User::where('role', 'admin')->value('email') ?? '');
+            }
+            if ($adminEmail === '' || ! filter_var($adminEmail, FILTER_VALIDATE_EMAIL)) {
+                return;
+            }
+
+            Mail::to($adminEmail)->send(new NewOrderAdminNotification($order));
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /** إنشاء الطلب مع توليد order_number متسلسل آمن (LS-{id}). */
