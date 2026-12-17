@@ -44,14 +44,6 @@ function MiniBarChart({
   const values = data.map((d) => Number(d[valueKey] ?? 0));
   const maxVal = Math.max(...values, 0);
 
-  if (maxVal === 0) {
-    return (
-      <div className="grid h-48 place-items-center rounded-lg border border-dashed border-border bg-[#FFF8F5]/60 text-xs font-semibold text-foreground/45">
-        {emptyLabel}
-      </div>
-    );
-  }
-
   // Condense to max 30 bars for clean display on 90D/365D
   const step = data.length > 32 ? Math.ceil(data.length / 30) : 1;
   const buckets = useMemo(() => {
@@ -68,6 +60,14 @@ function MiniBarChart({
     }
     return out;
   }, [data, step, valueKey]);
+
+  if (maxVal === 0 || buckets.length === 0) {
+    return (
+      <div className="grid h-48 place-items-center rounded-lg border border-dashed border-border bg-[#FFF8F5]/60 text-xs font-semibold text-foreground/45">
+        {emptyLabel}
+      </div>
+    );
+  }
 
   const bucketMax = Math.max(...buckets.map((b) => b.val), 1);
 
