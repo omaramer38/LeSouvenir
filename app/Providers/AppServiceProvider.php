@@ -60,9 +60,14 @@ class AppServiceProvider extends ServiceProvider
         // (الحدود الحقيقية تبقى مفعلة في Production).
         $multiplier = app()->environment('testing') ? 1000 : 1;
 
-        // تسجيل الدخول: 5 محاولات/دقيقة لكل (إيميل + IP) — يمنع brute force
+        // تسجيل الدخول: 5 محاولات/دقيقة لكل (إيميل موحّد + IP) + 20 محاولة/دقيقة لكل IP — يمنع brute force
         RateLimiter::for('auth', function ($request) use ($multiplier) {
-            return Limit::perMinute(5 * $multiplier)->by($request->input('email').'|'.$request->ip());
+            $email = strtolower(trim((string) $request->input('email', '')));
+
+            return [
+                Limit::perMinute(5 * $multiplier)->by($email.'|'.$request->ip()),
+                Limit::perMinute(20 * $multiplier)->by('ip:'.$request->ip()),
+            ];
         });
 
         // إتمام الطلب: 10 طلبات/دقيقة لكل IP/مستخدم

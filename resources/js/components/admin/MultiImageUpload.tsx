@@ -5,16 +5,20 @@ export function MultiImageUpload({
   images,
   onChange,
   label = "Product Images",
+  max = 4,
 }: {
   images: string[];
   onChange: (images: string[]) => void;
   label?: string;
+  max?: number;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    const accepted = Array.from(files).filter((file) => file.type.startsWith("image/"));
+    const remaining = Math.max(0, max - images.length);
+    if (remaining === 0) return;
+    const accepted = Array.from(files).filter((file) => file.type.startsWith("image/")).slice(0, remaining);
     if (accepted.length === 0) return;
     const dataUrls = await Promise.all(
       accepted.map(
@@ -26,7 +30,7 @@ export function MultiImageUpload({
           }),
       ),
     );
-    onChange([...images, ...dataUrls]);
+    onChange([...images, ...dataUrls].slice(0, max));
   };
 
   const removeAt = (index: number) => {
@@ -35,7 +39,9 @@ export function MultiImageUpload({
 
   return (
     <div className="grid gap-2">
-      <span className="text-sm font-semibold text-foreground">{label}</span>
+      <span className="text-sm font-semibold text-foreground">
+        {label} <span className="text-xs font-normal text-foreground/55">({images.length}/{max})</span>
+      </span>
       <input
         ref={inputRef}
         type="file"
@@ -66,19 +72,21 @@ export function MultiImageUpload({
             </button>
           </div>
         ))}
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          className="grid aspect-[4/5] w-24 place-items-center rounded-lg border-2 border-dashed border-[#C9184A]/25 bg-[#FFF8F5] text-[#C9184A] transition hover:border-[#C9184A]/50 hover:bg-[#FFF0EC]/60 active:scale-95"
-        >
-          <span className="grid gap-1 px-1 text-center">
-            <ImagePlus size={20} className="mx-auto" />
-            <span className="text-[10px] font-bold leading-tight">Add images</span>
-          </span>
-        </button>
+        {images.length < max && (
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            className="grid aspect-[4/5] w-24 place-items-center rounded-lg border-2 border-dashed border-[#C9184A]/25 bg-[#FFF8F5] text-[#C9184A] transition hover:border-[#C9184A]/50 hover:bg-[#FFF0EC]/60 active:scale-95"
+          >
+            <span className="grid gap-1 px-1 text-center">
+              <ImagePlus size={20} className="mx-auto" />
+              <span className="text-[10px] font-bold leading-tight">Add images</span>
+            </span>
+          </button>
+        )}
       </div>
       <p className="text-xs text-foreground/50">
-        Upload one or more photos from your device — the first image is the main one. Shoppers can swipe through the rest.
+        Upload up to {max} photos from your device — the first image is the main one. Shoppers can swipe through the rest.
       </p>
     </div>
   );

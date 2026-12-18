@@ -24,6 +24,11 @@ class EnsureUserIsAdmin
             throw new AccessDeniedHttpException('Administrator access required.');
         }
 
+        $token = $user->currentAccessToken();
+        if ($token && method_exists($token, 'can') && ! $token->can('admin')) {
+            throw new AccessDeniedHttpException('Administrator token ability required.');
+        }
+
         return $next($request);
     }
 }

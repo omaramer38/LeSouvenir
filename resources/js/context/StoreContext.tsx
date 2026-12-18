@@ -40,6 +40,7 @@ import {
   adaptOrder,
   adaptProduct,
   adaptReview,
+  adaptScent,
   adaptScentFromProduct,
   adaptSettings,
   adaptUser,
@@ -48,6 +49,9 @@ import {
 import type { GovernorateDelivery } from "../types";
 import {
   apiAdminApplyDiscount,
+  apiAdminBulkDeletePaymentProofs,
+  apiAdminCleanupPaymentProofs,
+  apiAdminDeletePaymentProof,
   apiAdminProducts,
   apiAdminArchiveCategory,
   apiAdminCategories,
@@ -59,6 +63,7 @@ import {
   apiAdminCreateFaq,
   apiAdminCreateGovernorate,
   apiAdminCreateProduct,
+  apiAdminCreateScent,
   apiAdminCustomers,
   apiAdminDeleteCollection,
   apiAdminDeleteCoupon,
@@ -66,15 +71,19 @@ import {
   apiAdminDeleteGovernorate,
   apiAdminDeleteProduct,
   apiAdminDeleteReview,
+  apiAdminDeleteScent,
   apiAdminFaqs,
   apiAdminGovernorates,
   apiAdminLogin,
+  apiAdminLogout,
+  apiAdminMe,
   apiAdminModerateReview,
   apiAdminMoveFaq,
   apiAdminOrders,
   apiAdminRemoveDiscount,
   apiAdminRestoreCategory,
   apiAdminReviews,
+  apiAdminScents,
   apiAdminSettings,
   apiAdminToggleCollectionVisibility,
   apiAdminUpdateCategory,
@@ -84,6 +93,7 @@ import {
   apiAdminUpdateGovernorate,
   apiAdminUpdateOrderStatus,
   apiAdminUpdateProduct,
+  apiAdminUpdateScent,
   apiAdminUpdateSettings,
   apiAdminUpdateStock,
   apiAdminUploadProductImage,
@@ -99,6 +109,7 @@ import {
   apiPublicGovernorates,
   apiPublicProducts,
   apiPublicReviews,
+  apiPublicScents,
   apiPublicSettings,
   apiRegister,
   apiUpdateProfile,
@@ -107,7 +118,7 @@ import {
   apiWishlistToggle,
   type CheckoutPayload,
 } from "../api/endpoints";
-import { getToken, setToken } from "../api/client";
+import { getAdminToken, getToken, setAdminToken, setToken } from "../api/client";
 
 interface PlaceOrderData {
   customer: string;
@@ -174,6 +185,9 @@ interface StoreContextValue {
 
   // Orders
   updateOrderStatus: (orderId: string, status: Order["status"]) => Promise<void>;
+  deleteOrderProof: (orderId: string) => Promise<void>;
+  bulkDeleteOrderProofs: (orderIds: string[]) => Promise<number>;
+  cleanupOldOrderProofs: (olderThanDays: number) => Promise<{ deleted_db_proofs: number; deleted_orphan_files: number; total_deleted: number }>;
   placeOrder: (data: PlaceOrderData) => Promise<string>;
   /** رفع إثبات دفع — يعيد المسار المخزن (يُمرَّر للـCheckout). */
   uploadProof: (file: File) => Promise<string>;
@@ -184,10 +198,10 @@ interface StoreContextValue {
   deleteCollection: (id: string) => Promise<void>;
   toggleCollectionVisibility: (id: string) => Promise<void>;
 
-  // Scents (لا يوجد Backend لهذه الإدارة — تبقى محلية)
-  addScent: (scent: Omit<Scent, "id">) => void;
-  updateScent: (scent: Scent) => void;
-  deleteScent: (id: string) => void;
+  // Scents
+  addScent: (scent: Omit<Scent, "id">) => Promise<void>;
+  updateScent: (scent: Scent) => Promise<void>;
+  deleteScent: (id: string) => Promise<void>;
 
   // Notes (لا يوجد Backend — تبقى محلية)
   addNote: (note: Omit<Note, "id" | "pinned" | "archived">) => void;
@@ -322,7 +336,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        const [productsRes, collectionsRes, categoriesRes, faqsRes, settingsRes, governoratesRes, reviewsRes] =
+        const [productsRes, collectionsRes, categoriesRes, faqsRes, settingsRes, governoratesRes, reviewsRes, scentsRes] =
           await Promise.all([
             apiPublicProducts(),
             apiPublicCollections(),
@@ -331,6 +345,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             apiPublicSettings(),
             apiPublicGovernorates(),
             apiPublicReviews(),
+            apiPublicScents(),
           ]);
         if (cancelled) return;
 
@@ -342,9 +357,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setSettings(adaptSettings(settingsRes.data, governoratesRes.data));
         setReviews(reviewsRes.data.map(adaptReview));
 
-        const scentsFromApi = apiProducts.flatMap(adaptScentFromProduct);
-        if (scentsFromApi.length > 0) setScents(scentsFromApi);
-        scentDbIdsBySlug.current = buildScentIdMap(apiProducts);
+        const idMap = buildScentIdMap(apiProducts);
+        for (const s of scentsRes.data) {
+          idMap.set(s.slug || String(s.id), s.id);
+        }
+        scentDbIdsBySlug.current = idMap;
+        if (scentsRes.data.length > 0) {
+          setScents(scentsRes.data.map(adaptScent));
+        } else {
+          const scentsFromApi = apiProducts.flatMap(adaptScentFromProduct);
+          if (scentsFromApi.length > 0) setScents(scentsFromApi);
+        }
       } catch {
         // الـseeds تبقى — المتجر يعمل بلا API
       }
@@ -354,54 +377,90 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  /** استعادة الجلسة من التوكن المخزن (لا role مخزَّن — الدور من /me فقط). */
+  /** استعادة الجلسة بشكل مستقل: توكن العميل لا يُختلط بتوكن الأدمن أبدًا. */
   useEffect(() => {
-    if (!getToken()) {
+    let cancelled = false;
+    const tasks: Promise<void>[] = [];
+
+    if (getToken()) {
+      tasks.push(
+        apiMe()
+          .then((res) => {
+            if (cancelled) return;
+            if (res.data.role === "admin") {
+              setToken(null);
+              return;
+            }
+            setCurrentUser(adaptUser(res.data));
+            apiWishlist()
+              .then((w) => {
+                if (!cancelled) setWishlist(w.data.map((product) => product.id));
+              })
+              .catch(() => {});
+            apiMyOrders()
+              .then((o) => {
+                if (!cancelled) setMyOrders(o.data.map(adaptOrder));
+              })
+              .catch(() => {});
+          })
+          .catch(() => {
+            setToken(null);
+            if (!cancelled) setCurrentUser(null);
+          }),
+      );
+    }
+
+    if (getAdminToken()) {
+      tasks.push(
+        apiAdminMe()
+          .then((res) => {
+            if (cancelled) return;
+            if (res.data.role === "admin") {
+              setIsAdmin(true);
+            } else {
+              setAdminToken(null);
+              setIsAdmin(false);
+            }
+          })
+          .catch(() => {
+            setAdminToken(null);
+            if (!cancelled) setIsAdmin(false);
+          }),
+      );
+    }
+
+    if (tasks.length === 0) {
       setSessionReady(true);
       return;
     }
-    let cancelled = false;
-    apiMe()
-      .then((res) => {
-        if (cancelled) return;
-        setCurrentUser(adaptUser(res.data));
-        const admin = res.data.role === "admin";
-        setIsAdmin(admin);
-        if (!admin) {
-          apiWishlist()
-            .then((w) => {
-              if (!cancelled) setWishlist(w.data.map((product) => product.id));
-            })
-            .catch(() => {});
-          apiMyOrders()
-            .then((o) => {
-              if (!cancelled) setMyOrders(o.data.map(adaptOrder));
-            })
-            .catch(() => {});
-        }
-      })
-      .catch(() => {
-        setToken(null);
-        setIsAdmin(false);
-      })
-      .finally(() => {
-        if (!cancelled) setSessionReady(true);
-      });
+
+    Promise.allSettled(tasks).finally(() => {
+      if (!cancelled) setSessionReady(true);
+    });
+
     return () => {
       cancelled = true;
     };
   }, []);
 
-  /** 401 من أي طلب — مسح الجلسة فورًا (انتهاء التوكن). */
+  /** 401 من أي طلب — مسح الجلسة المعنية فورًا (انتهاء التوكن). */
   useEffect(() => {
-    const handler = () => {
+    const onCustomerUnauthorized = () => {
       setToken(null);
       setCurrentUser(null);
-      setIsAdmin(false);
       setMyOrders([]);
+      setWishlist([]);
     };
-    window.addEventListener("ls:unauthorized", handler);
-    return () => window.removeEventListener("ls:unauthorized", handler);
+    const onAdminUnauthorized = () => {
+      setAdminToken(null);
+      setIsAdmin(false);
+    };
+    window.addEventListener("ls:unauthorized", onCustomerUnauthorized);
+    window.addEventListener("ls:admin_unauthorized", onAdminUnauthorized);
+    return () => {
+      window.removeEventListener("ls:unauthorized", onCustomerUnauthorized);
+      window.removeEventListener("ls:admin_unauthorized", onAdminUnauthorized);
+    };
   }, []);
 
   /** عند دخول الأدمن — تحميل بيانات لوحة التحكم من الـAPI. */
@@ -410,7 +469,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        const [ordersRes, customersRes, couponsRes, reviewsRes, categoriesRes, collectionsRes, faqsRes, govsRes, adminSettingsRes] =
+        const [ordersRes, customersRes, couponsRes, reviewsRes, categoriesRes, collectionsRes, faqsRes, govsRes, adminSettingsRes, scentsRes] =
           await Promise.all([
             apiAdminOrders(),
             apiAdminCustomers(),
@@ -421,6 +480,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             apiAdminFaqs(),
             apiAdminGovernorates(),
             apiAdminSettings(),
+            apiAdminScents(),
           ]);
         if (cancelled) return;
         setOrders(ordersRes.data.map(adaptOrder));
@@ -430,6 +490,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setCategoryCards(categoriesRes.data.map(adaptCategoryCard));
         setCollections(collectionsRes.data.map(adaptCollection));
         setFaqs(faqsRes.data.map(adaptFaq));
+        setScents(scentsRes.data.map(adaptScent));
+        for (const s of scentsRes.data) {
+          scentDbIdsBySlug.current.set(s.slug || String(s.id), s.id);
+        }
         setSettings((current) => ({
           ...current,
           delivery: { ...current.delivery, governorates: govsRes.data.map(adaptGovernorate) },
@@ -568,15 +632,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // ── Auth ────────────────────────────────────────────────────────────────
 
   const applyAuthResult = useCallback((token: string, apiUser: Parameters<typeof adaptUser>[0]) => {
+    if (apiUser.role === "admin") return;
     setToken(token);
     const user = adaptUser(apiUser);
     setCurrentUser(user);
-    setIsAdmin(apiUser.role === "admin");
-    if (apiUser.role !== "admin") {
-      apiMyOrders()
-        .then((o) => setMyOrders(o.data.map(adaptOrder)))
-        .catch(() => {});
-    }
+    apiMyOrders()
+      .then((o) => setMyOrders(o.data.map(adaptOrder)))
+      .catch(() => {});
+    apiWishlist()
+      .then((w) => setWishlist(w.data.map((product) => product.id)))
+      .catch(() => {});
   }, []);
 
   const loginCustomer = useCallback(
@@ -615,8 +680,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     apiLogout().catch(() => {});
     setToken(null);
     setCurrentUser(null);
-    setIsAdmin(false);
     setMyOrders([]);
+    setWishlist([]);
   }, []);
 
   const updateCustomerProfile = useCallback(async (data: { name: string; phone?: string; email?: string }) => {
@@ -628,17 +693,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try {
       const res = await apiAdminLogin({ email: email.trim(), password });
       if (res.user.role !== "admin") {
-        setToken(null);
+        setAdminToken(null);
         return false;
       }
-      applyAuthResult(res.token, res.user);
+      setAdminToken(res.token);
+      setIsAdmin(true);
       return true;
     } catch {
       return false;
     }
-  }, [applyAuthResult]);
+  }, []);
 
-  const adminLogout = logoutCustomer;
+  const adminLogout = useCallback(() => {
+    apiAdminLogout().catch(() => {});
+    setAdminToken(null);
+    setIsAdmin(false);
+  }, []);
 
   const openAuthModal = useCallback((mode: "login" | "register" = "login") => {
     setAuthModalMode(mode);
@@ -654,6 +724,42 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const uploadProof = useCallback(async (file: File) => {
     const res = await apiUploadProof(file);
     return res.proof_path;
+  }, []);
+
+  const deleteOrderProof = useCallback(
+    async (orderId: string) => {
+      const target = orders.find((order) => order.id === orderId);
+      if (!target?.paymentId) return;
+      await apiAdminDeletePaymentProof(target.paymentId);
+      setOrders((current) =>
+        current.map((order) => (order.id === orderId ? { ...order, paymentScreenshot: undefined } : order)),
+      );
+    },
+    [orders],
+  );
+
+  const bulkDeleteOrderProofs = useCallback(
+    async (orderIds: string[]) => {
+      const idSet = new Set(orderIds);
+      const paymentIds = orders
+        .filter((order) => idSet.has(order.id) && order.paymentId && order.paymentScreenshot)
+        .map((order) => order.paymentId as number);
+      if (paymentIds.length === 0) return 0;
+
+      const res = await apiAdminBulkDeletePaymentProofs(paymentIds);
+      setOrders((current) =>
+        current.map((order) => (idSet.has(order.id) ? { ...order, paymentScreenshot: undefined } : order)),
+      );
+      return res.deleted_count;
+    },
+    [orders],
+  );
+
+  const cleanupOldOrderProofs = useCallback(async (olderThanDays: number) => {
+    const res = await apiAdminCleanupPaymentProofs(olderThanDays);
+    const fresh = await apiAdminOrders();
+    setOrders(fresh.data.map(adaptOrder));
+    return res;
   }, []);
 
   const placeOrder = useCallback(
@@ -742,7 +848,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     async (product: Omit<Product, "id" | "slug">) => {
       const category = categoryCards.find((card) => card.name === product.category);
       if (!category) return;
-      const images = await persistImages(product.images?.length ? product.images : [product.image]);
+      const images = (await persistImages(product.images?.length ? product.images : [product.image])).slice(0, 4);
       const scents = [
         ...new Set(
           (product.availableScents ?? [])
@@ -767,6 +873,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         original_price: product.originalPrice ?? null,
         discount_percent: product.discountPercent ?? null,
         image: images[0] ?? null,
+        images,
         is_featured: product.featured ?? false,
         stock_quantity: product.stockQuantity !== undefined ? product.stockQuantity : (product.inStock ? null : 0),
         burn_time: product.burnTime ?? null,
@@ -791,7 +898,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const updateProduct = useCallback(
     async (product: Product) => {
       const category = categoryCards.find((card) => card.name === product.category);
-      const images = await persistImages(product.images?.length ? product.images : [product.image]);
+      const images = (await persistImages(product.images?.length ? product.images : [product.image])).slice(0, 4);
       const scents = [
         ...new Set(
           (product.availableScents ?? [])
@@ -815,6 +922,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         original_price: product.originalPrice ?? null,
         discount_percent: product.discountPercent ?? null,
         image: images[0] ?? null,
+        images,
         is_featured: product.featured ?? false,
         stock_quantity: product.stockQuantity !== undefined ? product.stockQuantity : (product.inStock ? null : 0),
         burn_time: product.burnTime ?? null,
@@ -940,16 +1048,51 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // ── Scents (محلية — لا Backend) ─────────────────────────────────────────
 
-  const addScent = useCallback((scent: Omit<Scent, "id">) => {
-    const slug = scent.name.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-    setScents((current) => [...current, { ...scent, id: `${slug}-${Date.now()}` }]);
+  const addScent = useCallback(async (scent: Omit<Scent, "id">) => {
+    const res = await apiAdminCreateScent({
+      name: scent.name,
+      description: scent.description ?? null,
+      is_active: scent.active,
+    });
+    const adapted = adaptScent(res.data);
+    scentDbIdsBySlug.current.set(adapted.id, res.data.id);
+    setScents((current) => [...current, adapted]);
   }, []);
 
-  const updateScent = useCallback((scent: Scent) => {
-    setScents((current) => current.map((item) => (item.id === scent.id ? scent : item)));
+  const updateScent = useCallback(async (scent: Scent) => {
+    const dbId = scentDbIdsBySlug.current.get(scent.id);
+    if (!dbId) return;
+    const res = await apiAdminUpdateScent(dbId, {
+      name: scent.name,
+      description: scent.description ?? null,
+      is_active: scent.active,
+    });
+    const adapted = adaptScent(res.data);
+    if (adapted.id !== scent.id) {
+      scentDbIdsBySlug.current.delete(scent.id);
+    }
+    scentDbIdsBySlug.current.set(adapted.id, res.data.id);
+    setScents((current) => current.map((item) => (item.id === scent.id ? adapted : item)));
+    setProducts((current) =>
+      current.map((product) =>
+        product.availableScents
+          ? {
+              ...product,
+              availableScents: product.availableScents.map((variant) =>
+                variant.id === scent.id ? { ...variant, id: adapted.id, name: adapted.name, active: adapted.active } : variant,
+              ),
+            }
+          : product,
+      ),
+    );
   }, []);
 
-  const deleteScent = useCallback((id: string) => {
+  const deleteScent = useCallback(async (id: string) => {
+    const dbId = scentDbIdsBySlug.current.get(id);
+    if (dbId) {
+      await apiAdminDeleteScent(dbId);
+      scentDbIdsBySlug.current.delete(id);
+    }
     setScents((current) => current.filter((item) => item.id !== id));
     setProducts((current) =>
       current.map((product) =>
@@ -1325,6 +1468,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       applyProductDiscount,
       removeProductDiscount,
       updateOrderStatus,
+      deleteOrderProof,
+      bulkDeleteOrderProofs,
+      cleanupOldOrderProofs,
       placeOrder,
       uploadProof,
       addCollection,
@@ -1398,6 +1544,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       applyProductDiscount,
       removeProductDiscount,
       updateOrderStatus,
+      deleteOrderProof,
+      bulkDeleteOrderProofs,
+      cleanupOldOrderProofs,
       placeOrder,
       uploadProof,
       addCollection,

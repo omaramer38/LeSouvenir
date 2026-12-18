@@ -29,6 +29,8 @@ class UpdateProductRequest extends FormRequest
             'original_price' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'discount_percent' => ['sometimes', 'nullable', 'numeric', 'between:0,100'],
             'image' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'images' => ['sometimes', 'nullable', 'array', 'max:4'],
+            'images.*' => ['string', 'max:500'],
             'is_featured' => ['sometimes', 'boolean'],
             'stock_quantity' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'burn_time' => ['sometimes', 'nullable', 'string', 'max:80'],

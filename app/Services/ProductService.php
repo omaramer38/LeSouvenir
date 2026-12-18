@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Exceptions\Domain\DomainException;
 use App\Models\Product;
+use App\Models\ProductImage;
 use App\Repositories\Contracts\ProductRepositoryInterface;
+use App\Support\MediaStorage;
 use App\Support\Money;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -36,18 +38,24 @@ class ProductService
     ) {
     }
 
-    /** إنشاء منتج + مزامنة العطور والمجموعات. */
-    public function create(array $data, array $scentIds = [], array $collectionIds = []): Product
+    /** إنشاء منتج + مزامنة العطور والمجموعات والصور (بحد أقصى 4 صور). */
+    public function create(array $data, array $scentIds = [], array $collectionIds = [], array $images = []): Product
     {
-        return DB::transaction(function () use ($data, $scentIds, $collectionIds) {
+        return DB::transaction(function () use ($data, $scentIds, $collectionIds, $images) {
             $clean = $this->sanitizeData($data);
             $clean['slug'] = $this->uniqueSlug($clean['name'] ?? '', $clean['slug'] ?? null);
+
+            $normalizedImages = $this->normalizeImages($images, $clean['image'] ?? null);
+            if ($normalizedImages !== []) {
+                $clean['image'] = $normalizedImages[0];
+            }
 
             $product = new Product();
             $product->fill($clean);
             $product->save();
 
             $this->syncScopes($product, $scentIds, $collectionIds);
+            $this->syncImages($product, $normalizedImages);
 
             $this->audit->record('product.created', 'product', $product->id, null, $this->auditable($product), null, 'admin');
 
@@ -55,12 +63,14 @@ class ProductService
         });
     }
 
-    /** تحديث منتج + مزامنة النطاقات (null = بلا تغيير). */
-    public function update(int $id, array $data, ?array $scentIds = null, ?array $collectionIds = null): Product
+    /** تحديث منتج + مزامنة النطاقات والصور (null = بلا تغيير) + حذف الصور القديمة المستبدلة. */
+    public function update(int $id, array $data, ?array $scentIds = null, ?array $collectionIds = null, ?array $images = null): Product
     {
-        return DB::transaction(function () use ($id, $data, $scentIds, $collectionIds) {
+        return DB::transaction(function () use ($id, $data, $scentIds, $collectionIds, $images) {
             $product = $this->find($id);
             $before = $this->auditable($product);
+            $oldImage = $product->image;
+            $oldGalleryPaths = $images !== null ? $product->images()->pluck('path')->all() : [];
 
             $clean = $this->sanitizeData($data);
 
@@ -71,8 +81,33 @@ class ProductService
                 $clean['slug'] = $this->uniqueSlug($clean['name'] ?? $product->name, $clean['slug'], $product->id);
             }
 
+            $normalizedImages = $images !== null ? $this->normalizeImages($images, $clean['image'] ?? null) : null;
+            if ($normalizedImages !== null) {
+                $clean['image'] = $normalizedImages[0] ?? null;
+            }
+
             $product->fill($clean);
             $product->save();
+
+            if ($scentIds !== null || $collectionIds !== null) {
+                $this->syncScopes($product, $scentIds ?? [], $collectionIds ?? [], $scentIds !== null, $collectionIds !== null);
+            }
+
+            if ($normalizedImages !== null) {
+                $this->syncImages($product, $normalizedImages);
+                foreach ($oldGalleryPaths as $oldPath) {
+                    if (! in_array($oldPath, $normalizedImages, true) && $oldPath !== $product->image) {
+                        MediaStorage::deletePublicImage($oldPath);
+                    }
+                }
+            }
+
+            if (array_key_exists('image', $clean)) {
+                $stillInGallery = $normalizedImages !== null && in_array($oldImage, $normalizedImages, true);
+                if (! $stillInGallery) {
+                    MediaStorage::deleteReplacedPublicImage($oldImage, $product->image);
+                }
+            }
 
             if ($scentIds !== null || $collectionIds !== null) {
                 $this->syncScopes($product, $scentIds ?? [], $collectionIds ?? [], $scentIds !== null, $collectionIds !== null);
@@ -175,15 +210,24 @@ class ProductService
         });
     }
 
-    /** حذف ناعم (SoftDeletes) — يحافظ على مرجعية الطلبات السابقة. */
+    /** حذف ناعم (SoftDeletes) + حذف ملفات صور المنتج من السيرفر لتوفير المساحة. */
     public function delete(int $id): void
     {
         DB::transaction(function () use ($id) {
             $product = $this->find($id);
+            $product->loadMissing('images');
 
             $this->audit->record('product.deleted', 'product', $product->id, $this->auditable($product), null, null, 'admin');
 
+            $mainImage = $product->image;
+            $galleryPaths = $product->images->pluck('path')->all();
+
             $product->delete();
+
+            MediaStorage::deletePublicImage($mainImage);
+            foreach ($galleryPaths as $path) {
+                MediaStorage::deletePublicImage($path);
+            }
         });
     }
 
@@ -244,6 +288,42 @@ class ProductService
         }
         if ($syncCollections) {
             $product->collections()->sync($collectionIds);
+        }
+    }
+
+    /**
+     * @param  array<int, string>  $images
+     * @return array<int, string>
+     */
+    private function normalizeImages(array $images, ?string $fallbackImage): array
+    {
+        $clean = array_values(array_unique(array_filter(array_map(
+            static fn ($img) => is_string($img) ? trim($img) : '',
+            $images,
+        ), static fn ($img) => $img !== '')));
+
+        if ($clean === [] && is_string($fallbackImage) && trim($fallbackImage) !== '') {
+            $clean = [trim($fallbackImage)];
+        }
+
+        return array_slice($clean, 0, 4);
+    }
+
+    /**
+     * مزامنة معرض صور المنتج (بحد أقصى 4 صور).
+     *
+     * @param  array<int, string>  $images
+     */
+    private function syncImages(Product $product, array $images): void
+    {
+        $product->images()->delete();
+        foreach ($images as $index => $path) {
+            ProductImage::create([
+                'product_id' => $product->id,
+                'path' => $path,
+                'sort_order' => $index,
+                'is_primary' => $index === 0,
+            ]);
         }
     }
 

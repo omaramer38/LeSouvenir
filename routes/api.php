@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\Admin\AdminGovernorateController;
 use App\Http\Controllers\Api\Admin\AdminOrderController;
 use App\Http\Controllers\Api\Admin\AdminProductController;
 use App\Http\Controllers\Api\Admin\AdminReviewController;
+use App\Http\Controllers\Api\Admin\AdminScentController;
 use App\Http\Controllers\Api\Admin\AdminUploadController;
 use App\Http\Controllers\Api\Admin\AdminSettingsController;
 use App\Http\Controllers\Api\AuthController;
@@ -26,6 +27,7 @@ use App\Http\Controllers\Api\Public\CouponController;
 use App\Http\Controllers\Api\Public\FaqController;
 use App\Http\Controllers\Api\Public\ProductController;
 use App\Http\Controllers\Api\Public\ReviewController as PublicReviewController;
+use App\Http\Controllers\Api\Public\ScentController;
 use App\Http\Controllers\Api\Public\StoreController;
 use Illuminate\Support\Facades\Route;
 
@@ -53,6 +55,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
 
     Route::get('categories', [CategoryController::class, 'index']);
     Route::get('collections', [CollectionController::class, 'index']);
+    Route::get('scents', [ScentController::class, 'index']);
     Route::get('faqs', [FaqController::class, 'index']);
     Route::get('reviews', [PublicReviewController::class, 'index']);
 
@@ -74,7 +77,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
     Route::post('checkout', [CheckoutController::class, 'store'])->middleware('throttle:checkout');
 
     // ── Customer authenticated ───────────────────────────────────────
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', 'customer'])->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);
         Route::get('me', [AuthController::class, 'me']);
 
@@ -94,6 +97,8 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
 
     // ── Admin (auth + admin middleware + Policies) ───────────────────
     Route::prefix('admin')->middleware(['auth:sanctum', 'admin'])->group(function () {
+        Route::get('me', [AuthController::class, 'me']);
+        Route::post('logout', [AuthController::class, 'logout']);
 
         // Products
         Route::get('products', [AdminProductController::class, 'index']);
@@ -136,12 +141,21 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::put('orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->whereNumber('order');
         Route::put('payments/{payment}/status', [AdminOrderController::class, 'updatePaymentStatus'])->whereNumber('payment');
         Route::get('payments/{payment}/proof', [AdminOrderController::class, 'paymentProof'])->whereNumber('payment');
+        Route::delete('payments/{payment}/proof', [AdminOrderController::class, 'deletePaymentProof'])->whereNumber('payment');
+        Route::post('payments/proofs/bulk-delete', [AdminOrderController::class, 'bulkDeletePaymentProofs']);
+        Route::post('payments/proofs/cleanup', [AdminOrderController::class, 'cleanupOldPaymentProofs']);
 
         // Customers
         Route::get('customers', [AdminCustomerController::class, 'index']);
         Route::post('customers/send-offer', [AdminCustomerController::class, 'sendOffer']);
         Route::get('customers/{customer}', [AdminCustomerController::class, 'show'])->whereNumber('customer');
         Route::get('customers/{customer}/orders', [AdminCustomerController::class, 'orders'])->whereNumber('customer');
+
+        // Scents
+        Route::get('scents', [AdminScentController::class, 'index']);
+        Route::post('scents', [AdminScentController::class, 'store']);
+        Route::put('scents/{scent}', [AdminScentController::class, 'update'])->whereNumber('scent');
+        Route::delete('scents/{scent}', [AdminScentController::class, 'destroy'])->whereNumber('scent');
 
         // Reviews
         Route::get('reviews', [AdminReviewController::class, 'index']);

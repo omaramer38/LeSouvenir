@@ -33,6 +33,7 @@ import type {
   ApiOrder,
   ApiProduct,
   ApiReview,
+  ApiScent,
   ApiSettings,
   ApiUser,
 } from "./endpoints";
@@ -150,6 +151,15 @@ export function adaptFaq(apiFaq: ApiFaq): FAQItem {
     icon: apiFaq.icon ?? undefined,
     displayOrder: apiFaq.display_order,
     visible: apiFaq.is_visible ?? true,
+  };
+}
+
+export function adaptScent(scent: ApiScent): Scent {
+  return {
+    id: scent.slug || String(scent.id),
+    name: scent.name,
+    description: scent.description ?? undefined,
+    active: scent.is_active,
   };
 }
 

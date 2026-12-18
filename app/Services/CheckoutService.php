@@ -87,7 +87,7 @@ class CheckoutService
             // 1) قفل صفوف المنتجات (SELECT ... FOR UPDATE) — أسعار ومخزون متسقان
             $productIds = array_values(array_unique(array_column($items, 'product_id')));
             $lockedProducts = $this->products->findByIdsForUpdate($productIds);
-            $lockedProducts->load('collections');
+            $lockedProducts->load(['collections', 'scents']);
 
             // 2) تحقق من وجود المنتجات والكميات
             $this->assertProductsAvailable($items, $lockedProducts);
@@ -141,7 +141,7 @@ class CheckoutService
 
             // 13) سجل استهلاك الكوبون (UNIQUE(order_id) يمنع المعالجة المزدوجة)
             if ($coupon !== null) {
-                $this->createRedemption($coupon->id, $order->id, $userId, $discountCents);
+                $this->createRedemption($coupon->id, $order->id, $userId, $discountCents, $customer);
             }
 
             // 14) التدقيق (داخل نفس المعاملة)
@@ -262,7 +262,7 @@ class CheckoutService
         $payment->save();
     }
 
-    private function createRedemption(int $couponId, int $orderId, ?int $userId, int $amountCents): void
+    private function createRedemption(int $couponId, int $orderId, ?int $userId, int $amountCents, array $customer = []): void
     {
         // منع مبكر لـ UNIQUE(coupon_id, user_id) — القيد الفريد يبقى الحارس الأخير
         if ($userId !== null) {
@@ -271,6 +271,27 @@ class CheckoutService
                 ->exists();
             if ($alreadyUsed) {
                 throw new InvalidCoupon('This discount code has already been used by this account.');
+            }
+        } else {
+            $email = isset($customer['email']) ? strtolower(trim((string) $customer['email'])) : '';
+            $phone = isset($customer['phone']) ? trim((string) $customer['phone']) : '';
+
+            if ($email !== '' || $phone !== '') {
+                $guestUsed = CouponRedemption::where('coupon_id', $couponId)
+                    ->whereHas('order', function ($q) use ($email, $phone) {
+                        $q->where(function ($inner) use ($email, $phone) {
+                            if ($email !== '') {
+                                $inner->orWhereRaw('LOWER(customer_email) = ?', [$email]);
+                            }
+                            if ($phone !== '') {
+                                $inner->orWhere('customer_phone', $phone);
+                            }
+                        });
+                    })
+                    ->exists();
+                if ($guestUsed) {
+                    throw new InvalidCoupon('This discount code has already been used with these contact details.');
+                }
             }
         }
 
@@ -334,6 +355,15 @@ class CheckoutService
             // ممنوع البيع الزائد: الكمية المطلوبة تتجاوز المخزون المتتبع
             if ($product->stock_quantity !== null && $product->stock_quantity < (int) $item['quantity']) {
                 throw new InsufficientStock('Not enough stock for one or more products.', $product->id);
+            }
+            if (isset($item['scent_name']) && is_string($item['scent_name']) && trim($item['scent_name']) !== '' && $product->scents->isNotEmpty()) {
+                $requestedScent = mb_strtolower(trim($item['scent_name']));
+                $validScent = $product->scents->contains(
+                    fn ($s) => mb_strtolower(trim((string) $s->name)) === $requestedScent
+                );
+                if (! $validScent) {
+                    throw new InvalidArgumentException('The selected scent is not available for this product.');
+                }
             }
         }
     }

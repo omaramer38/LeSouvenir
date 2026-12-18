@@ -33,7 +33,7 @@ class AuthController extends Controller
         $user->role = 'customer'; // ✋ خادمي فقط — لا من الطلب
         $user->save();
 
-        $token = $user->createToken('api')->plainTextToken;
+        $token = $user->createToken('api', ['customer'])->plainTextToken;
 
         return response()->json([
             'token' => $token,
@@ -63,7 +63,7 @@ class AuthController extends Controller
             ]);
         }
 
-        $token = $user->createToken('api')->plainTextToken;
+        $token = $user->createToken('api', [$requiredRole])->plainTextToken;
 
         return response()->json([
             'token' => $token,

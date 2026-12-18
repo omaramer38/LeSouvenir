@@ -27,6 +27,8 @@ class StoreProductRequest extends FormRequest
             'original_price' => ['nullable', 'numeric', 'min:0'],
             'discount_percent' => ['nullable', 'numeric', 'between:0,100'],
             'image' => ['nullable', 'string', 'max:500'],
+            'images' => ['nullable', 'array', 'max:4'],
+            'images.*' => ['string', 'max:500'],
             'is_featured' => ['nullable', 'boolean'],
             'stock_quantity' => ['nullable', 'integer', 'min:0'],
             'burn_time' => ['nullable', 'string', 'max:80'],

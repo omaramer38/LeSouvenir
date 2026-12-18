@@ -13,6 +13,7 @@ export const API_BASE_URL: string = "/api/v1";
 export const API_ORIGIN = "";
 
 const TOKEN_KEY = "ls_token";
+const ADMIN_TOKEN_KEY = "ls_admin_token";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -43,9 +44,26 @@ export function setToken(token: string | null): void {
   }
 }
 
+export function getAdminToken(): string | null {
+  try {
+    return localStorage.getItem(ADMIN_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setAdminToken(token: string | null): void {
+  try {
+    if (token) localStorage.setItem(ADMIN_TOKEN_KEY, token);
+    else localStorage.removeItem(ADMIN_TOKEN_KEY);
+  } catch {
+    // Storage غير متاح
+  }
+}
+
 /** بث انتهاء الجلسة (401) — يستمع إليه StoreContext لمسح حالة المستخدم. */
-export function notifyUnauthorized(): void {
-  window.dispatchEvent(new CustomEvent("ls:unauthorized"));
+export function notifyUnauthorized(scope: "customer" | "admin" = "customer"): void {
+  window.dispatchEvent(new CustomEvent(scope === "admin" ? "ls:admin_unauthorized" : "ls:unauthorized"));
 }
 
 interface RequestOptions {
@@ -59,8 +77,9 @@ interface RequestOptions {
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = "GET", body, headers = {}, formData } = options;
 
+  const isAdminRequest = path.startsWith("/admin") && path !== "/admin/login";
   const requestHeaders: Record<string, string> = { Accept: "application/json", ...headers };
-  const token = getToken();
+  const token = isAdminRequest ? getAdminToken() : getToken();
   if (token) requestHeaders.Authorization = `Bearer ${token}`;
   if (body !== undefined && !(body instanceof FormData)) {
     requestHeaders["Content-Type"] = "application/json";
@@ -84,7 +103,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   if (response.status === 401) {
-    notifyUnauthorized();
+    notifyUnauthorized(isAdminRequest ? "admin" : "customer");
   }
 
   if (!response.ok) {

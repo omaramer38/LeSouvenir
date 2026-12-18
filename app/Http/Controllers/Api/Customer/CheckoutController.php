@@ -38,6 +38,7 @@ class CheckoutController extends Controller
         //    checkout بلا auth:sanctum عمدًا (الضيوف مسموحون) — فلا تحلّل المصادقة تلقائيًا.
         //    الزبون المسجّل يُربط بحسابه، والضيف يبقى null، والـtoken غير الصالح يُعامَل كضيف.
         $user = $request->user() ?? Auth::guard('sanctum')->user();
+        $customerUserId = ($user && ! $user->isAdmin()) ? $user->id : null;
 
         $idempotencyKey = $request->header('Idempotency-Key') ?: $request->validated('idempotency_key');
 
@@ -49,7 +50,7 @@ class CheckoutController extends Controller
             couponCode: $request->validated('coupon_code'),
             proofPath: $request->validated('proof_path'),
             notes: $request->validated('notes'),
-            userId: $user?->id, // ✋ من السياق فقط
+            userId: $customerUserId, // ✋ من السياق فقط (لا يُربط بحساب الأدمن)
             idempotencyKey: is_string($idempotencyKey) ? $idempotencyKey : null,
         );
 

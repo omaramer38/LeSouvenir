@@ -2,7 +2,7 @@
  * Endpoints — دوال Typed للـAPI الخام (Laravel Resources).
  * الـadapters تحوّل هذه الأشكال إلى أنواع الـFrontend (لا كسر للـAPI لصالح مكوّن واحد).
  */
-import { api, getToken as getTokenFromClient, API_BASE_URL as API_BASE_URL_FROM_CLIENT } from "./client";
+import { api, getAdminToken as getAdminTokenFromClient, getToken as getTokenFromClient, API_BASE_URL as API_BASE_URL_FROM_CLIENT } from "./client";
 
 // ── أشكال الـAPI الخام (مرآة لـLaravel Resources) ───────────────────────
 
@@ -210,6 +210,14 @@ export function apiMe() {
   return api.get<{ data: ApiUser }>("/me");
 }
 
+export function apiAdminMe() {
+  return api.get<{ data: ApiUser }>("/admin/me");
+}
+
+export function apiAdminLogout() {
+  return api.post<{ message: string }>("/admin/logout");
+}
+
 // ── Public catalog ────────────────────────────────────────────────────────
 
 export function apiPublicProducts(params = "") {
@@ -230,6 +238,10 @@ export function apiPublicCategories() {
 
 export function apiPublicCollections() {
   return api.get<ApiPagination<ApiCollection>>("/collections?per_page=100");
+}
+
+export function apiPublicScents() {
+  return api.get<{ data: ApiScent[] }>("/scents");
 }
 
 export function apiPublicFaqs() {
@@ -378,6 +390,7 @@ export interface AdminProductPayload {
   original_price?: number | null;
   discount_percent?: number | null;
   image?: string | null;
+  images?: string[];
   is_featured?: boolean;
   stock_quantity?: number | null;
   burn_time?: string | null;
@@ -433,6 +446,21 @@ export function apiAdminUpdateOrderStatus(orderId: number, status: string) {
 
 export function apiAdminPaymentProof(paymentId: number): Promise<Blob> {
   return apiRequestBlob(`/admin/payments/${paymentId}/proof`);
+}
+
+export function apiAdminDeletePaymentProof(paymentId: number) {
+  return api.del<{ deleted: boolean; payment_id: number }>(`/admin/payments/${paymentId}/proof`);
+}
+
+export function apiAdminBulkDeletePaymentProofs(paymentIds: number[]) {
+  return api.post<{ deleted_count: number }>("/admin/payments/proofs/bulk-delete", { payment_ids: paymentIds });
+}
+
+export function apiAdminCleanupPaymentProofs(olderThanDays: number) {
+  return api.post<{ deleted_db_proofs: number; deleted_orphan_files: number; total_deleted: number }>(
+    "/admin/payments/proofs/cleanup",
+    { older_than_days: olderThanDays },
+  );
 }
 
 export function apiAdminCustomers(params = "") {
@@ -541,6 +569,22 @@ export function apiAdminDeleteReview(reviewId: number) {
   return api.del<{ message: string }>(`/admin/reviews/${reviewId}`);
 }
 
+export function apiAdminScents() {
+  return api.get<{ data: ApiScent[] }>("/admin/scents");
+}
+
+export function apiAdminCreateScent(payload: { name: string; description?: string | null; is_active?: boolean }) {
+  return api.post<{ data: ApiScent }>("/admin/scents", payload);
+}
+
+export function apiAdminUpdateScent(scentId: number, payload: { name?: string; description?: string | null; is_active?: boolean }) {
+  return api.put<{ data: ApiScent }>(`/admin/scents/${scentId}`, payload);
+}
+
+export function apiAdminDeleteScent(scentId: number) {
+  return api.del<{ message: string }>(`/admin/scents/${scentId}`);
+}
+
 export function apiAdminSettings() {
   return api.get<{ data: ApiSettings }>("/admin/settings");
 }
@@ -567,7 +611,7 @@ export function apiAdminDeleteGovernorate(governorateId: number) {
 
 /** طلب Blob (بث ملف إثبات الدفع) — يتطلب التوكن عبر Authorization header. */
 async function apiRequestBlob(path: string): Promise<Blob> {
-  const token = getTokenFromClient();
+  const token = path.startsWith("/admin") ? getAdminTokenFromClient() : getTokenFromClient();
   const response = await fetch(`${API_BASE_URL_FROM_CLIENT}${path}`, {
     headers: { Accept: "image/*", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
   });

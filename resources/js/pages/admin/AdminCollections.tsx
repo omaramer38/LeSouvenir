@@ -4,6 +4,7 @@ import { AdminHeader } from "../../components/admin/AdminHeader";
 import { AdminModal } from "../../components/admin/AdminModal";
 import { AdminSearch } from "../../components/admin/AdminSearch";
 import { ConfirmDialog } from "../../components/admin/ConfirmDialog";
+import { ImageUpload } from "../../components/admin/ImageUpload";
 import { ProductEditor } from "../../components/admin/ProductEditor";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -235,10 +236,10 @@ export function AdminCollections() {
           />
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field
-              label="Header / Card Image URL"
+            <ImageUpload
+              label="Header / Card Image"
               value={form.image}
-              onChange={(e) => setForm({ ...form, image: e.target.value })}
+              onChange={(dataUrl) => setForm({ ...form, image: dataUrl })}
             />
             <Field
               label="Display Order (Number)"

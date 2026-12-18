@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, Camera, Eye, Printer, ReceiptText, X } from "lucide-react";
+import { ArrowLeft, Camera, Eye, Printer, ReceiptText, Trash2, X } from "lucide-react";
 import { AdminHeader } from "../../components/admin/AdminHeader";
 import { AdminModal } from "../../components/admin/AdminModal";
 import { AdminSearch } from "../../components/admin/AdminSearch";
@@ -14,11 +14,15 @@ import type { Order } from "../../types";
 import { formatCurrency, formatDate, paymentMethodLabel } from "../../utils/format";
 
 export function AdminOrders() {
-  const { orders, updateOrderStatus } = useStore();
+  const { orders, updateOrderStatus, deleteOrderProof, bulkDeleteOrderProofs, cleanupOldOrderProofs } = useStore();
   const [query, setQuery] = useState("");
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"details" | "invoice">("details");
   const [screenshotPreview, setScreenshotPreview] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [cleanupDays, setCleanupDays] = useState(30);
+  const [busyAction, setBusyAction] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
   // Derive the viewing order from live state so status changes stay in sync.
   const viewing = orders.find((order) => order.id === viewingId) ?? null;
 
@@ -31,6 +35,83 @@ export function AdminOrders() {
       ),
     );
   }, [orders, query]);
+
+  const ordersWithProof = useMemo(
+    () => filtered.filter((order) => Boolean(order.paymentScreenshot && order.paymentId)),
+    [filtered],
+  );
+
+  const selectedWithProof = useMemo(
+    () => selectedIds.filter((id) => ordersWithProof.some((o) => o.id === id)),
+    [selectedIds, ordersWithProof],
+  );
+
+  const allProofsSelected = ordersWithProof.length > 0 && selectedWithProof.length === ordersWithProof.length;
+
+  const toggleSelect = (orderId: string) => {
+    setSelectedIds((prev) => (prev.includes(orderId) ? prev.filter((id) => id !== orderId) : [...prev, orderId]));
+  };
+
+  const toggleSelectAllProofs = () => {
+    if (allProofsSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(ordersWithProof.map((o) => o.id));
+    }
+  };
+
+  const handleDeleteSingleProof = async (orderId: string) => {
+    if (!window.confirm(`Delete payment screenshot for order ${orderId} from server?`)) return;
+    setBusyAction(true);
+    setFeedback(null);
+    try {
+      await deleteOrderProof(orderId);
+      setSelectedIds((prev) => prev.filter((id) => id !== orderId));
+      setFeedback(`Deleted payment screenshot for ${orderId}.`);
+    } catch {
+      setFeedback("Unable to delete payment screenshot.");
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleBulkDeleteProofs = async () => {
+    if (selectedWithProof.length === 0) return;
+    if (!window.confirm(`Delete ${selectedWithProof.length} payment screenshot(s) from server permanently?`)) return;
+    setBusyAction(true);
+    setFeedback(null);
+    try {
+      const count = await bulkDeleteOrderProofs(selectedWithProof);
+      setSelectedIds([]);
+      setFeedback(`Deleted ${count} payment screenshot(s) from server.`);
+    } catch {
+      setFeedback("Unable to delete selected payment screenshots.");
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleCleanupOldProofs = async () => {
+    const days = Math.max(0, Math.min(3650, Number(cleanupDays) || 0));
+    const msg =
+      days === 0
+        ? "Delete ALL payment screenshots and orphan proof files from server permanently?"
+        : `Delete all payment screenshots older than ${days} day(s) from server permanently?`;
+    if (!window.confirm(msg)) return;
+    setBusyAction(true);
+    setFeedback(null);
+    try {
+      const res = await cleanupOldOrderProofs(days);
+      setSelectedIds([]);
+      setFeedback(
+        `Cleaned up ${res.total_deleted} file(s) (${res.deleted_db_proofs} order proof(s), ${res.deleted_orphan_files} orphan file(s)).`,
+      );
+    } catch {
+      setFeedback("Unable to clean up old payment screenshots.");
+    } finally {
+      setBusyAction(false);
+    }
+  };
 
   const openDetails = (order: Order) => {
     setViewingId(order.id);
@@ -59,12 +140,63 @@ export function AdminOrders() {
   return (
     <>
       <AdminHeader title="Orders" copy="Track every order from pending to delivered, update statuses, and print invoices." />
-      <div className="mb-5">
-        <AdminSearch value={query} onChange={setQuery} placeholder="Search by order ID or customer..." />
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-[240px] flex-1">
+          <AdminSearch value={query} onChange={setQuery} placeholder="Search by order ID or customer..." />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {selectedWithProof.length > 0 && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busyAction}
+              onClick={handleBulkDeleteProofs}
+              className="border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
+            >
+              <Trash2 size={14} /> Delete Selected Proofs ({selectedWithProof.length})
+            </Button>
+          )}
+          <div className="flex items-center gap-2 rounded-lg border border-border bg-white px-3 py-1.5 text-xs">
+            <span className="font-semibold text-foreground/75">Delete proofs older than</span>
+            <input
+              type="number"
+              min={0}
+              max={3650}
+              value={cleanupDays}
+              onChange={(e) => setCleanupDays(Number(e.target.value))}
+              className="h-7 w-16 rounded border border-border px-2 text-center font-bold text-foreground outline-none focus:border-[#C9184A]"
+              aria-label="Days before deleting payment proofs"
+            />
+            <span className="text-foreground/60">days</span>
+            <Button size="sm" variant="outline" disabled={busyAction} onClick={handleCleanupOldProofs}>
+              <Trash2 size={13} /> Clean Up
+            </Button>
+          </div>
+        </div>
       </div>
 
-      <AdminTable minWidth={980}>
+      {feedback && (
+        <div className="mb-4 flex items-center justify-between rounded-lg border border-[#C9184A]/20 bg-[#FFF8F5] px-4 py-2.5 text-xs font-semibold text-foreground">
+          <span>{feedback}</span>
+          <button type="button" onClick={() => setFeedback(null)} className="text-foreground/50 hover:text-foreground">
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      <AdminTable minWidth={1020}>
         <AdminTHead>
+          <AdminTh className="w-10">
+            <input
+              type="checkbox"
+              checked={allProofsSelected}
+              disabled={ordersWithProof.length === 0}
+              onChange={toggleSelectAllProofs}
+              title="Select all orders with payment screenshots"
+              aria-label="Select all orders with payment screenshots"
+              className="h-4 w-4 rounded border-border accent-[#C9184A]"
+            />
+          </AdminTh>
           <AdminTh>Order ID</AdminTh>
           <AdminTh>Customer</AdminTh>
           <AdminTh>Date</AdminTh>
@@ -77,6 +209,17 @@ export function AdminOrders() {
         <tbody className="divide-y divide-border">
           {filtered.map((order) => (
             <tr key={order.id} className="transition hover:bg-[#FFF8F5]/60">
+              <AdminTd>
+                {order.paymentScreenshot && order.paymentId ? (
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.includes(order.id)}
+                    onChange={() => toggleSelect(order.id)}
+                    aria-label={`Select proof for ${order.id}`}
+                    className="h-4 w-4 rounded border-border accent-[#C9184A]"
+                  />
+                ) : null}
+              </AdminTd>
               <AdminTd className="font-bold text-foreground">{order.id}</AdminTd>
               <AdminTd className="font-semibold">
                 {order.customer}
@@ -149,7 +292,7 @@ export function AdminOrders() {
           ))}
           {filtered.length === 0 && (
             <tr>
-              <AdminTd colSpan={8} className="py-12 text-center text-foreground/50">No orders match your search.</AdminTd>
+              <AdminTd colSpan={9} className="py-12 text-center text-foreground/50">No orders match your search.</AdminTd>
             </tr>
           )}
         </tbody>
@@ -243,13 +386,25 @@ export function AdminOrders() {
                     <div className="flex items-center gap-2 text-xs font-semibold text-[#2E7D57]">
                       <Camera size={14} /> Payment screenshot attached
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => openScreenshot(viewing)}
-                      className="flex items-center gap-1.5 rounded-md border border-border bg-white px-3 py-1.5 text-xs font-bold text-foreground/70 transition hover:border-[#C9184A]/40 hover:text-[#C9184A] active:scale-95"
-                    >
-                      <Eye size={13} /> View screenshot
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openScreenshot(viewing)}
+                        className="flex items-center gap-1.5 rounded-md border border-border bg-white px-3 py-1.5 text-xs font-bold text-foreground/70 transition hover:border-[#C9184A]/40 hover:text-[#C9184A] active:scale-95"
+                      >
+                        <Eye size={13} /> View screenshot
+                      </button>
+                      {viewing.paymentId && (
+                        <button
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() => handleDeleteSingleProof(viewing.id)}
+                          className="flex items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 transition hover:bg-red-100 active:scale-95 disabled:opacity-50"
+                        >
+                          <Trash2 size={13} /> Delete proof
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
                 <div className="flex justify-between"><span>Order Date</span><span className="font-semibold">{formatDate(viewing.date)}</span></div>

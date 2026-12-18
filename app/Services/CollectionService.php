@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\Domain\DomainException;
 use App\Models\Collection;
 use App\Repositories\Contracts\CollectionRepositoryInterface;
+use App\Support\MediaStorage;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -47,9 +48,15 @@ class CollectionService
         return DB::transaction(function () use ($id, $data, $productIds) {
             $collection = $this->find($id);
             $before = ['name' => $collection->name, 'slug' => $collection->slug, 'is_visible' => $collection->is_visible];
+            $oldImage = $collection->image;
 
-            $collection->fill($this->sanitizeData($data, $collection));
+            $clean = $this->sanitizeData($data, $collection);
+            $collection->fill($clean);
             $collection->save();
+
+            if (array_key_exists('image', $clean)) {
+                MediaStorage::deleteReplacedPublicImage($oldImage, $collection->image);
+            }
 
             if ($productIds !== null) {
                 $collection->products()->sync($productIds);
@@ -81,8 +88,10 @@ class CollectionService
 
             $this->audit->record('collection.deleted', 'collection', $collection->id, ['name' => $collection->name, 'slug' => $collection->slug], null, null, 'admin');
 
+            $oldImage = $collection->image;
             $collection->products()->detach();
             $collection->delete();
+            MediaStorage::deletePublicImage($oldImage);
         });
     }
 

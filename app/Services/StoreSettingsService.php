@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\Domain\DomainException;
 use App\Models\Governorate;
 use App\Models\Setting;
+use App\Support\MediaStorage;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Crypt;
@@ -40,7 +41,6 @@ class StoreSettingsService
             'instagram' => 'lesouvenir',
             'facebook' => 'lesouvenir',
             'tiktok' => 'lesouvenir',
-            'notificationEmail' => '',
         ],
         'delivery' => [
             'defaultShippingCost' => 65,
@@ -93,6 +93,8 @@ class StoreSettingsService
                 : ($setting?->value ?? $base);
         }
 
+        unset($result['contact']['notificationEmail']);
+
         return $result;
     }
 
@@ -101,6 +103,8 @@ class StoreSettingsService
     {
         $result = $this->all();
         $result['mail'] = $this->sanitizeMailForOutput($this->get('mail'));
+
+        unset($result['contact']['notificationEmail']);
 
         return $result;
     }
@@ -166,6 +170,13 @@ class StoreSettingsService
                     $merged = array_replace_recursive($current, $value);
                     $auditBefore = $current;
                     $auditAfter = $merged;
+
+                    if ($key === 'homepage' && array_key_exists('bannerImage', $value)) {
+                        MediaStorage::deleteReplacedPublicImage(
+                            $current['bannerImage'] ?? null,
+                            $merged['bannerImage'] ?? null,
+                        );
+                    }
                 }
 
                 Setting::updateOrInsert(

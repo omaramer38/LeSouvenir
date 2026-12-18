@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\Domain\DomainException;
 use App\Models\Category;
 use App\Repositories\Contracts\CategoryRepositoryInterface;
+use App\Support\MediaStorage;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -45,9 +46,15 @@ class CategoryService
         return DB::transaction(function () use ($id, $data) {
             $category = $this->find($id);
             $before = ['name' => $category->name, 'slug' => $category->slug, 'is_archived' => $category->is_archived];
+            $oldImage = $category->image;
 
-            $category->fill($this->sanitizeData($data, $category));
+            $clean = $this->sanitizeData($data, $category);
+            $category->fill($clean);
             $category->save();
+
+            if (array_key_exists('image', $clean)) {
+                MediaStorage::deleteReplacedPublicImage($oldImage, $category->image);
+            }
 
             $this->audit->record('category.updated', 'category', $category->id, $before, ['name' => $category->name, 'slug' => $category->slug, 'is_archived' => $category->is_archived], null, 'admin');
 
@@ -77,7 +84,9 @@ class CategoryService
 
             $this->audit->record('category.deleted', 'category', $category->id, ['name' => $category->name, 'slug' => $category->slug], null, null, 'admin');
 
+            $oldImage = $category->image;
             $category->delete();
+            MediaStorage::deletePublicImage($oldImage);
         });
     }
 

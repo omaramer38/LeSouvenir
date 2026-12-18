@@ -39,12 +39,13 @@ class AdminProductController extends Controller
         $this->authorize('create', Product::class);
 
         $product = $this->products->create(
-            $request->safe()->except(['scents', 'collections']),
+            $request->safe()->except(['scents', 'collections', 'images']),
             $request->validated('scents') ?? [],
             $request->validated('collections') ?? [],
+            $request->validated('images') ?? [],
         );
 
-        return (new ProductResource($product->load(['category', 'scents', 'collections'])))->response()->setStatusCode(201);
+        return (new ProductResource($product->load(['category', 'images', 'scents', 'collections'])))->response()->setStatusCode(201);
     }
 
     public function show(int $productId): JsonResponse
@@ -61,12 +62,13 @@ class AdminProductController extends Controller
 
         $updated = $this->products->update(
             $productId,
-            $request->safe()->except(['scents', 'collections']),
+            $request->safe()->except(['scents', 'collections', 'images']),
             array_key_exists('scents', $request->validated()) ? $request->validated('scents') ?? [] : null,
             array_key_exists('collections', $request->validated()) ? $request->validated('collections') ?? [] : null,
+            array_key_exists('images', $request->validated()) ? $request->validated('images') ?? [] : null,
         );
 
-        return (new ProductResource($updated->load(['category', 'scents', 'collections'])))->response();
+        return (new ProductResource($updated->load(['category', 'images', 'scents', 'collections'])))->response();
     }
 
     public function destroy(int $productId): JsonResponse

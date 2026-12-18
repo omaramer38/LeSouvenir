@@ -15,6 +15,7 @@ class ScentResource extends JsonResource
             'slug' => $this->slug,
             'description' => $this->description,
             'is_active' => $this->is_active,
+            'products_count' => $this->whenCounted('products'),
             // حقول pivot (عند تحميل scents عبر علاقة المنتج)
             'price_adjustment' => $this->whenPivotLoaded('product_scents', fn () => $this->pivot->price_adjustment),
             'is_available' => $this->whenPivotLoaded('product_scents', fn () => (bool) $this->pivot->is_available),

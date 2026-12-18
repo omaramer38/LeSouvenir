@@ -45,18 +45,22 @@ export function AdminScents() {
     setModalOpen(true);
   };
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!form.name.trim()) {
       setError("Please add a scent name.");
       return;
     }
-    if (editing) {
-      updateScent({ ...editing, name: form.name.trim(), description: form.description.trim(), active: form.active });
-    } else {
-      addScent({ name: form.name.trim(), description: form.description.trim(), active: form.active });
+    try {
+      if (editing) {
+        await updateScent({ ...editing, name: form.name.trim(), description: form.description.trim(), active: form.active });
+      } else {
+        await addScent({ name: form.name.trim(), description: form.description.trim(), active: form.active });
+      }
+      setModalOpen(false);
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : "Unable to save scent.");
     }
-    setModalOpen(false);
   };
 
   return (

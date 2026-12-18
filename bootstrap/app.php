@@ -6,6 +6,7 @@ use App\Exceptions\Domain\InvalidOrderTransition;
 use App\Exceptions\Domain\InvalidPaymentTransition;
 use App\Exceptions\Domain\ProductUnavailable;
 use App\Http\Middleware\EnsureUserIsAdmin;
+use App\Http\Middleware\EnsureUserIsCustomer;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -22,6 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             // حارس صلاحيات الأدمن: يتحقق أن المستخدم المصادق عليه role = admin
             'admin' => EnsureUserIsAdmin::class,
+            // حارس صلاحيات العميل: يمنع استخدام توكن الأدمن على مسارات المتجر
+            'customer' => EnsureUserIsCustomer::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

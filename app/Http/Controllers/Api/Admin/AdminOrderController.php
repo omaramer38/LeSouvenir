@@ -7,9 +7,12 @@ use App\Http\Requests\Admin\UpdateOrderStatusRequest;
 use App\Http\Requests\Admin\VerifyPaymentRequest;
 use App\Http\Resources\OrderResource;
 use App\Models\Payment;
+use App\Services\AuditLogService;
 use App\Services\OrderService;
+use App\Support\MediaStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -21,8 +24,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class AdminOrderController extends Controller
 {
-    public function __construct(private readonly OrderService $orders)
-    {
+    public function __construct(
+        private readonly OrderService $orders,
+        private readonly AuditLogService $audit,
+    ) {
     }
 
     public function index(Request $request): JsonResponse
@@ -99,5 +104,131 @@ class AdminOrderController extends Controller
         }
 
         return Storage::disk('local')->response($payment->proof_path);
+    }
+
+    /** حذف ملف إثبات الدفع لطلب واحد من السيرفر وتفريغ proof_path. */
+    public function deletePaymentProof(Request $request, int $paymentId): JsonResponse
+    {
+        $payment = Payment::with('order')->findOrFail($paymentId);
+        $this->authorize('update', $payment->order);
+
+        $oldPath = $payment->proof_path;
+        if ($oldPath) {
+            MediaStorage::deletePrivateProof($oldPath);
+            $payment->forceFill(['proof_path' => null])->save();
+
+            $this->audit->record(
+                'payment.proof_deleted',
+                'payment',
+                $payment->id,
+                ['proof_path' => $oldPath],
+                ['proof_path' => null],
+                $request->user()->id,
+                'admin',
+                $request->ip(),
+                $request->userAgent(),
+            );
+        }
+
+        return response()->json(['deleted' => true, 'payment_id' => $payment->id]);
+    }
+
+    /** حذف مجموعة من إثباتات الدفع المحددة دفعة واحدة من السيرفر. */
+    public function bulkDeletePaymentProofs(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'payment_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'payment_ids.*' => ['required', 'integer', 'exists:payments,id'],
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $data['payment_ids'])));
+        $payments = Payment::with('order')->whereIn('id', $ids)->whereNotNull('proof_path')->get();
+
+        $deletedCount = DB::transaction(function () use ($payments, $request) {
+            $count = 0;
+            foreach ($payments as $payment) {
+                $this->authorize('update', $payment->order);
+                $oldPath = $payment->proof_path;
+                MediaStorage::deletePrivateProof($oldPath);
+                $payment->forceFill(['proof_path' => null])->save();
+                $count++;
+            }
+
+            if ($count > 0) {
+                $this->audit->record(
+                    'payment.proofs_bulk_deleted',
+                    'payment',
+                    null,
+                    ['payment_ids' => $payments->pluck('id')->all()],
+                    ['deleted_count' => $count],
+                    $request->user()->id,
+                    'admin',
+                    $request->ip(),
+                    $request->userAgent(),
+                );
+            }
+
+            return $count;
+        });
+
+        return response()->json(['deleted_count' => $deletedCount]);
+    }
+
+    /** حذف إثباتات الدفع الأقدم من عدد أيام محدد (بما في ذلك الملفات اليتيمة غير المرتبطة بطلبات). */
+    public function cleanupOldPaymentProofs(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'older_than_days' => ['required', 'integer', 'min:0', 'max:3650'],
+        ]);
+
+        $days = (int) $data['older_than_days'];
+        $cutoff = now()->subDays($days);
+
+        $dbCount = DB::transaction(function () use ($cutoff) {
+            $payments = Payment::whereNotNull('proof_path')
+                ->where('created_at', '<=', $cutoff)
+                ->get();
+
+            $count = 0;
+            foreach ($payments as $payment) {
+                MediaStorage::deletePrivateProof($payment->proof_path);
+                $payment->forceFill(['proof_path' => null])->save();
+                $count++;
+            }
+
+            return $count;
+        });
+
+        // تنظيف الملفات اليتيمة في storage/app/private/proofs التي لا يرتبط بها أي Payment نشط
+        $referenced = Payment::whereNotNull('proof_path')->pluck('proof_path')->flip()->all();
+        $orphanCount = 0;
+        foreach (Storage::disk('local')->files('proofs') as $file) {
+            if (isset($referenced[$file])) {
+                continue;
+            }
+            if ($days === 0 || Storage::disk('local')->lastModified($file) <= $cutoff->getTimestamp()) {
+                if (MediaStorage::deletePrivateProof($file)) {
+                    $orphanCount++;
+                }
+            }
+        }
+
+        $this->audit->record(
+            'payment.proofs_cleaned_up',
+            'payment',
+            null,
+            ['older_than_days' => $days],
+            ['deleted_db_proofs' => $dbCount, 'deleted_orphan_files' => $orphanCount],
+            $request->user()->id,
+            'admin',
+            $request->ip(),
+            $request->userAgent(),
+        );
+
+        return response()->json([
+            'deleted_db_proofs' => $dbCount,
+            'deleted_orphan_files' => $orphanCount,
+            'total_deleted' => $dbCount + $orphanCount,
+        ]);
     }
 }
