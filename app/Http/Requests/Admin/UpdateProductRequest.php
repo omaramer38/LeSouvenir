@@ -32,6 +32,8 @@ class UpdateProductRequest extends FormRequest
             'images' => ['sometimes', 'nullable', 'array', 'max:4'],
             'images.*' => ['string', 'max:500'],
             'is_featured' => ['sometimes', 'boolean'],
+            'is_box' => ['sometimes', 'boolean'],
+            'box_items_count' => ['sometimes', 'nullable', 'integer', 'min:2', 'max:50'],
             'stock_quantity' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'burn_time' => ['sometimes', 'nullable', 'string', 'max:80'],
             'ingredients' => ['sometimes', 'nullable', 'string'],

@@ -30,6 +30,8 @@ class StoreProductRequest extends FormRequest
             'images' => ['nullable', 'array', 'max:4'],
             'images.*' => ['string', 'max:500'],
             'is_featured' => ['nullable', 'boolean'],
+            'is_box' => ['nullable', 'boolean'],
+            'box_items_count' => ['nullable', 'integer', 'min:2', 'max:50', 'required_if:is_box,true'],
             'stock_quantity' => ['nullable', 'integer', 'min:0'],
             'burn_time' => ['nullable', 'string', 'max:80'],
             'ingredients' => ['nullable', 'string'],

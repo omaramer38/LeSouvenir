@@ -27,6 +27,8 @@ class ProductResource extends JsonResource
             'reviews_count' => (int) ($this->reviews_count ?? 0),
             'image' => $this->image,
             'is_featured' => $this->is_featured,
+            'is_box' => (bool) $this->is_box,
+            'box_items_count' => $this->box_items_count !== null ? (int) $this->box_items_count : null,
             'stock_quantity' => $this->stock_quantity,
             'views_count' => (int) ($this->views_count ?? 0),
             'burn_time' => $this->burn_time,

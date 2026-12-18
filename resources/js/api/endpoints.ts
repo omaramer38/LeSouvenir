@@ -41,6 +41,8 @@ export interface ApiProduct {
   reviews_count: number;
   image: string | null;
   is_featured: boolean;
+  is_box?: boolean;
+  box_items_count?: number | null;
   stock_quantity: number | null;
   views_count?: number;
   burn_time: string | null;
@@ -392,6 +394,8 @@ export interface AdminProductPayload {
   image?: string | null;
   images?: string[];
   is_featured?: boolean;
+  is_box?: boolean;
+  box_items_count?: number | null;
   stock_quantity?: number | null;
   burn_time?: string | null;
   ingredients?: string | null;

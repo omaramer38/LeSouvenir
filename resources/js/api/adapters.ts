@@ -113,6 +113,8 @@ export function adaptProduct(apiProduct: ApiProduct): Product {
     viewsCount: apiProduct.views_count ?? 0,
     collections: (apiProduct.collections ?? []).map((collection) => collection.name),
     featured: apiProduct.is_featured,
+    isBox: Boolean(apiProduct.is_box),
+    boxItemsCount: apiProduct.box_items_count ?? null,
   };
 }
 

@@ -42,6 +42,8 @@ export interface Product {
   viewsCount?: number;
   collections: string[];
   featured?: boolean;
+  isBox?: boolean;
+  boxItemsCount?: number | null;
 }
 
 export type FAQIcon = "flame" | "sparkles" | "help";

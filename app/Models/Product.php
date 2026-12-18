@@ -23,6 +23,8 @@ class Product extends Model
         'discount_percent',
         'image',
         'is_featured',
+        'is_box',
+        'box_items_count',
         'stock_quantity',
         'burn_time',
         'ingredients',
@@ -38,6 +40,8 @@ class Product extends Model
             'original_price' => 'decimal:2',
             'discount_percent' => 'decimal:2',
             'is_featured' => 'boolean',
+            'is_box' => 'boolean',
+            'box_items_count' => 'integer',
             'stock_quantity' => 'integer',
             'notes' => 'array',
         ];

@@ -44,6 +44,8 @@ export function ProductEditor({
     collection: "",
     inStock: true,
     stockQuantity: "" as string,
+    isBox: false,
+    boxItemsCount: "4",
     images: [] as string[],
   });
   const [scentMode, setScentMode] = useState<"all" | "specific">("all");
@@ -61,6 +63,8 @@ export function ProductEditor({
         collection: product.collections[0] ?? "",
         inStock: product.inStock,
         stockQuantity: product.stockQuantity !== null && product.stockQuantity !== undefined ? String(product.stockQuantity) : "",
+        isBox: Boolean(product.isBox),
+        boxItemsCount: product.boxItemsCount ? String(product.boxItemsCount) : "4",
         images: product.images?.length ? product.images : [product.image],
       });
       const linkedIds = product.availableScents?.map((variant) => variant.id).filter(Boolean) ?? [];
@@ -78,6 +82,8 @@ export function ProductEditor({
         collection: presetCollection ?? collections[0]?.name ?? "",
         inStock: true,
         stockQuantity: "",
+        isBox: false,
+        boxItemsCount: "4",
         images: [],
       });
       setScentMode("all");
@@ -88,6 +94,7 @@ export function ProductEditor({
 
   // Slug-based so the scents section still appears if the wax-melt category is renamed.
   const isWaxMelt = slugify(form.category) === "wax-melts";
+  const showScentsSection = isWaxMelt || form.isBox;
 
   const toggleScent = (id: string) => {
     setSelectedScentIds((current) =>
@@ -114,7 +121,13 @@ export function ProductEditor({
       return;
     }
 
-    const chosenScents: ScentVariant[] = isWaxMelt
+    const parsedBoxCount = Math.floor(Number(form.boxItemsCount));
+    if (form.isBox && (!Number.isFinite(parsedBoxCount) || parsedBoxCount < 2 || parsedBoxCount > 50)) {
+      setError("Box items count must be between 2 and 50.");
+      return;
+    }
+
+    const chosenScents: ScentVariant[] = showScentsSection
       ? [
           // Keep deactivated-but-linked scents on existing products.
           ...inactiveLinked,
@@ -148,6 +161,8 @@ export function ProductEditor({
           : Math.max(0, Math.floor(Number(form.stockQuantity))),
       collections: form.collection ? [form.collection] : [],
       featured: product?.featured ?? false,
+      isBox: form.isBox,
+      boxItemsCount: form.isBox ? parsedBoxCount : null,
       originalPrice: product?.originalPrice,
       discountPercent: product?.discountPercent,
       burnTime: product?.burnTime,
@@ -279,8 +294,40 @@ export function ProductEditor({
           </div>
         </div>
 
-        {/* Scents logic — only for Wax Melts */}
-        {isWaxMelt && (
+        {/* Box Configuration */}
+        <div className="rounded-lg border border-border bg-[#FFF8F5] p-4">
+          <label className="flex cursor-pointer items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-bold text-foreground">Customizable Box Product</p>
+              <p className="text-xs text-foreground/60">
+                Let customers pick a set number of candles/pieces &amp; scents inside this box.
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={form.isBox}
+              onChange={(e) => setForm({ ...form, isBox: e.target.checked })}
+              className="h-5 w-5 rounded border-border accent-[#C9184A]"
+            />
+          </label>
+          {form.isBox && (
+            <div className="mt-3 border-t border-border/60 pt-3 sm:max-w-xs">
+              <Field
+                label="Pieces / Scents to Choose *"
+                type="number"
+                min={2}
+                max={50}
+                value={form.boxItemsCount}
+                onChange={(e) => setForm({ ...form, boxItemsCount: e.target.value })}
+                placeholder="e.g. 4"
+                required
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Scents logic — for Wax Melts or Box products */}
+        {showScentsSection && (
           <div>
             <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-[#C9184A]">
               <Sparkles size={12} className="mr-1 inline" /> Scents

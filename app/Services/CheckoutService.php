@@ -354,7 +354,9 @@ class CheckoutService
             if ($product->stock_quantity !== null && $product->stock_quantity < (int) $item['quantity']) {
                 throw new InsufficientStock('Not enough stock for one or more products.', $product->id);
             }
-            if (isset($item['scent_name']) && is_string($item['scent_name']) && trim($item['scent_name']) !== '' && $product->scents->isNotEmpty()) {
+            if ($product->is_box && $product->box_items_count !== null && $product->box_items_count >= 2 && $product->scents->isNotEmpty()) {
+                $this->assertValidBoxSelection($product, $item['scent_name'] ?? null);
+            } elseif (isset($item['scent_name']) && is_string($item['scent_name']) && trim($item['scent_name']) !== '' && $product->scents->isNotEmpty()) {
                 $requestedScent = mb_strtolower(trim($item['scent_name']));
                 $validScent = $product->scents->contains(
                     fn ($s) => $s->is_active && mb_strtolower(trim((string) $s->name)) === $requestedScent
@@ -410,6 +412,46 @@ class CheckoutService
 
         if (Payment::where('proof_path', $path)->exists()) {
             throw new InvalidArgumentException('This payment proof screenshot has already been used for another order.');
+        }
+    }
+
+    /**
+     * التحقق من اختيارات البوكس: يجب أن يطابق مجموع القطع المطلوب (box_items_count)
+     * وأن تكون كل رائحة مختارة فعالة ومرتبطة بالمنتج.
+     */
+    private function assertValidBoxSelection(\App\Models\Product $product, mixed $rawScentName): void
+    {
+        if (! is_string($rawScentName) || trim($rawScentName) === '') {
+            throw new InvalidArgumentException("Please select {$product->box_items_count} scent(s) for {$product->name}.");
+        }
+
+        // فصل الملاحظة الاختيارية إن وُجدت: "Vanilla ×2, Rose ×2 | Note: ..."
+        $scentsPart = explode('| Note:', $rawScentName, 2)[0];
+        $parts = array_filter(array_map('trim', explode(',', $scentsPart)), static fn ($p) => $p !== '');
+
+        $activeScentNames = $product->scents
+            ->filter(fn ($s) => $s->is_active)
+            ->map(fn ($s) => mb_strtolower(trim((string) $s->name)))
+            ->all();
+
+        $totalPicked = 0;
+        foreach ($parts as $part) {
+            if (preg_match('/^(.+?)\s*[×x]\s*(\d+)$/u', $part, $m)) {
+                $name = mb_strtolower(trim($m[1]));
+                $count = (int) $m[2];
+            } else {
+                $name = mb_strtolower(trim($part));
+                $count = 1;
+            }
+
+            if ($count < 1 || ! in_array($name, $activeScentNames, true)) {
+                throw new InvalidArgumentException('One or more selected box scents are unavailable.');
+            }
+            $totalPicked += $count;
+        }
+
+        if ($totalPicked !== (int) $product->box_items_count) {
+            throw new InvalidArgumentException("Please select exactly {$product->box_items_count} items for {$product->name}.");
         }
     }
 }

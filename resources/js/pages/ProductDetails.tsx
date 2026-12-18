@@ -17,6 +17,8 @@ export function ProductDetails() {
   const product = products.find((item) => item.slug === slug);
 
   const [selectedScent, setSelectedScent] = useState<string | null>(null);
+  const [boxCounts, setBoxCounts] = useState<Record<string, number>>({});
+  const [boxNote, setBoxNote] = useState("");
   const [quantity, setQuantity] = useState<number>(1);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [successToast, setSuccessToast] = useState<string | null>(null);
@@ -25,6 +27,8 @@ export function ProductDetails() {
   useEffect(() => {
     setActiveImage(0);
     setSelectedScent(null);
+    setBoxCounts({});
+    setBoxNote("");
     setQuantity(1);
   }, [slug]);
 
@@ -46,6 +50,9 @@ export function ProductDetails() {
 
   const activeAvailableScents = (product.availableScents ?? []).filter((scent) => scent.available !== false);
   const hasScents = activeAvailableScents.length > 0;
+  const isBoxProduct = Boolean(product.isBox && product.boxItemsCount && product.boxItemsCount >= 2 && hasScents);
+  const boxTargetCount = product.boxItemsCount ?? 0;
+  const boxTotalSelected = Object.values(boxCounts).reduce((sum, n) => sum + n, 0);
   const maxStock = product.stockQuantity !== null && product.stockQuantity !== undefined ? product.stockQuantity : Infinity;
   const images = product.images?.length ? product.images : [product.image];
   const related = products
@@ -57,7 +64,41 @@ export function ProductDetails() {
     if (validationError) setValidationError(null);
   };
 
+  const adjustBoxScent = (scentName: string, delta: number) => {
+    setBoxCounts((prev) => {
+      const current = prev[scentName] ?? 0;
+      const total = Object.values(prev).reduce((sum, n) => sum + n, 0);
+      if (delta > 0 && total >= boxTargetCount) return prev;
+      const next = Math.max(0, current + delta);
+      const updated = { ...prev, [scentName]: next };
+      if (next === 0) delete updated[scentName];
+      return updated;
+    });
+    if (validationError) setValidationError(null);
+  };
+
   const handleAddToCart = () => {
+    if (isBoxProduct) {
+      if (boxTotalSelected !== boxTargetCount) {
+        const remaining = boxTargetCount - boxTotalSelected;
+        setValidationError(`Please pick ${remaining} more item(s) to complete your ${boxTargetCount}-piece box ✨`);
+        return;
+      }
+      const summary = activeAvailableScents
+        .filter((s) => (boxCounts[s.name] ?? 0) > 0)
+        .map((s) => {
+          const count = boxCounts[s.name] ?? 0;
+          return count > 1 ? `${s.name} ×${count}` : s.name;
+        })
+        .join(", ");
+      const noteText = boxNote.trim();
+      const combined = noteText ? `${summary} | Note: ${noteText}` : summary;
+      addToCart(product, combined.slice(0, 500), quantity);
+      setSuccessToast(`Added "${product.name}" (${summary}) to your cart ✨`);
+      setTimeout(() => setSuccessToast(null), 4000);
+      return;
+    }
+
     if (hasScents && !selectedScent) {
       setValidationError("Please choose your favorite scent first ✨");
       return;
@@ -152,15 +193,103 @@ export function ProductDetails() {
             </div>
           )}
 
-          {/* Scent Variant Selector (If Wax Melt / Variant Product) */}
+          {/* Scent / Box Selector */}
           {hasScents && (
             <div className="space-y-3">
-              <ExpandableScentList
-                scents={activeAvailableScents}
-                selectedScent={selectedScent}
-                onSelectScent={handleSelectScent}
-                hasError={Boolean(validationError)}
-              />
+              {isBoxProduct ? (
+                <div className="space-y-3 rounded-2xl border border-border bg-[#FFF8F5] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#C9184A]">
+                        Build Your Box
+                      </p>
+                      <p className="text-xs text-foreground/65">
+                        Choose {boxTargetCount} pieces from the available scents below
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-bold ${
+                          boxTotalSelected === boxTargetCount
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-white text-[#C9184A] border border-[#C9184A]/25"
+                        }`}
+                      >
+                        {boxTotalSelected} / {boxTargetCount} selected
+                      </span>
+                      {boxTotalSelected > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setBoxCounts({})}
+                          className="text-xs font-semibold text-foreground/55 hover:text-[#C9184A]"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid max-h-60 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+                    {activeAvailableScents.map((scent) => {
+                      const count = boxCounts[scent.name] ?? 0;
+                      return (
+                        <div
+                          key={scent.id}
+                          className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 transition ${
+                            count > 0
+                              ? "border-[#C9184A]/50 bg-white shadow-sm"
+                              : "border-border bg-white/80"
+                          }`}
+                        >
+                          <span className="truncate text-xs font-bold text-foreground">{scent.name}</span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => adjustBoxScent(scent.name, -1)}
+                              disabled={count === 0}
+                              className="grid h-7 w-7 place-items-center rounded-md border border-border bg-[#FFF8F5] text-foreground/75 transition hover:border-[#C9184A]/40 hover:text-[#C9184A] disabled:opacity-35"
+                              aria-label={`Remove ${scent.name}`}
+                            >
+                              <Minus size={12} />
+                            </button>
+                            <span className="w-5 text-center text-xs font-bold text-foreground">{count}</span>
+                            <button
+                              type="button"
+                              onClick={() => adjustBoxScent(scent.name, 1)}
+                              disabled={boxTotalSelected >= boxTargetCount}
+                              className="grid h-7 w-7 place-items-center rounded-md border border-border bg-[#FFF8F5] text-foreground/75 transition hover:border-[#C9184A]/40 hover:text-[#C9184A] disabled:opacity-35"
+                              aria-label={`Add ${scent.name}`}
+                            >
+                              <Plus size={12} />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pt-1">
+                    <label className="mb-1 block text-xs font-semibold text-foreground/75">
+                      Box Notes (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={180}
+                      value={boxNote}
+                      onChange={(e) => setBoxNote(e.target.value)}
+                      placeholder="e.g. Color preference, gift card message, or special request..."
+                      className="h-10 w-full rounded-lg border border-border bg-white px-3 text-xs text-foreground outline-none transition focus:border-[#C9184A]"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <ExpandableScentList
+                  scents={activeAvailableScents}
+                  selectedScent={selectedScent}
+                  onSelectScent={handleSelectScent}
+                  hasError={Boolean(validationError)}
+                />
+              )}
 
               {/* Friendly Validation Message */}
               <AnimatePresence>
@@ -215,9 +344,13 @@ export function ProductDetails() {
                 >
                   <ShoppingBag size={18} />
                   <span>
-                    {hasScents && selectedScent
-                      ? `Add to Cart — ${selectedScent}`
-                      : "Add to Cart"}
+                    {isBoxProduct
+                      ? boxTotalSelected === boxTargetCount
+                        ? `Add Box to Cart (${boxTotalSelected}/${boxTargetCount})`
+                        : `Pick ${boxTargetCount - boxTotalSelected} More to Add`
+                      : hasScents && selectedScent
+                        ? `Add to Cart — ${selectedScent}`
+                        : "Add to Cart"}
                   </span>
                 </Button>
               </motion.div>
