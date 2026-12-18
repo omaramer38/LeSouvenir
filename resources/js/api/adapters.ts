@@ -13,6 +13,7 @@ import type {
   Discount,
   FAQItem,
   GovernorateDelivery,
+  Note,
   Order,
   OrderItemDetail,
   PaymentMethod,
@@ -30,6 +31,7 @@ import type {
   ApiCoupon,
   ApiFaq,
   ApiGovernorate,
+  ApiNote,
   ApiOrder,
   ApiProduct,
   ApiReview,
@@ -160,6 +162,18 @@ export function adaptScent(scent: ApiScent): Scent {
     name: scent.name,
     description: scent.description ?? undefined,
     active: scent.is_active,
+  };
+}
+
+export function adaptNote(note: ApiNote): Note {
+  return {
+    id: String(note.id),
+    title: note.title,
+    description: note.description ?? "",
+    color: note.color,
+    date: (note.created_at ?? new Date().toISOString()).slice(0, 10),
+    pinned: note.is_pinned,
+    archived: note.is_archived,
   };
 }
 

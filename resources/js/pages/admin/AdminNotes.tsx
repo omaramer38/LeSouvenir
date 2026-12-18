@@ -53,19 +53,23 @@ export function AdminNotes() {
     setModalOpen(true);
   };
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!form.title.trim()) {
       setError("Please add a title.");
       return;
     }
     const date = new Date().toISOString().slice(0, 10);
-    if (editing) {
-      updateNote({ ...editing, title: form.title.trim(), description: form.description.trim(), color: form.color });
-    } else {
-      addNote({ title: form.title.trim(), description: form.description.trim(), color: form.color, date });
+    try {
+      if (editing) {
+        await updateNote({ ...editing, title: form.title.trim(), description: form.description.trim(), color: form.color });
+      } else {
+        await addNote({ title: form.title.trim(), description: form.description.trim(), color: form.color, date });
+      }
+      setModalOpen(false);
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : "Unable to save note.");
     }
-    setModalOpen(false);
   };
 
   return (

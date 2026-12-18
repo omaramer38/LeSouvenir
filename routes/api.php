@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\Admin\AdminCouponController;
 use App\Http\Controllers\Api\Admin\AdminCustomerController;
 use App\Http\Controllers\Api\Admin\AdminFaqController;
 use App\Http\Controllers\Api\Admin\AdminGovernorateController;
+use App\Http\Controllers\Api\Admin\AdminNoteController;
 use App\Http\Controllers\Api\Admin\AdminOrderController;
 use App\Http\Controllers\Api\Admin\AdminProductController;
 use App\Http\Controllers\Api\Admin\AdminReviewController;
@@ -156,6 +157,14 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::post('scents', [AdminScentController::class, 'store']);
         Route::put('scents/{scent}', [AdminScentController::class, 'update'])->whereNumber('scent');
         Route::delete('scents/{scent}', [AdminScentController::class, 'destroy'])->whereNumber('scent');
+
+        // Notes
+        Route::get('notes', [AdminNoteController::class, 'index']);
+        Route::post('notes', [AdminNoteController::class, 'store']);
+        Route::put('notes/{note}', [AdminNoteController::class, 'update'])->whereNumber('note');
+        Route::delete('notes/{note}', [AdminNoteController::class, 'destroy'])->whereNumber('note');
+        Route::post('notes/{note}/toggle-pin', [AdminNoteController::class, 'togglePin'])->whereNumber('note');
+        Route::post('notes/{note}/toggle-archive', [AdminNoteController::class, 'toggleArchive'])->whereNumber('note');
 
         // Reviews
         Route::get('reviews', [AdminReviewController::class, 'index']);

@@ -589,6 +589,41 @@ export function apiAdminDeleteScent(scentId: number) {
   return api.del<{ message: string }>(`/admin/scents/${scentId}`);
 }
 
+export interface ApiNote {
+  id: number;
+  title: string;
+  description: string;
+  color: "yellow" | "pink" | "green" | "blue" | "purple";
+  is_pinned: boolean;
+  is_archived: boolean;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export function apiAdminNotes() {
+  return api.get<{ data: ApiNote[] }>("/admin/notes");
+}
+
+export function apiAdminCreateNote(payload: { title: string; description?: string; color?: string }) {
+  return api.post<{ data: ApiNote }>("/admin/notes", payload);
+}
+
+export function apiAdminUpdateNote(noteId: number, payload: { title?: string; description?: string; color?: string }) {
+  return api.put<{ data: ApiNote }>(`/admin/notes/${noteId}`, payload);
+}
+
+export function apiAdminDeleteNote(noteId: number) {
+  return api.del<{ message: string }>(`/admin/notes/${noteId}`);
+}
+
+export function apiAdminToggleNotePin(noteId: number) {
+  return api.post<{ data: ApiNote }>(`/admin/notes/${noteId}/toggle-pin`);
+}
+
+export function apiAdminToggleNoteArchive(noteId: number) {
+  return api.post<{ data: ApiNote }>(`/admin/notes/${noteId}/toggle-archive`);
+}
+
 export function apiAdminSettings() {
   return api.get<{ data: ApiSettings }>("/admin/settings");
 }

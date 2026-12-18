@@ -37,6 +37,7 @@ import {
   adaptCustomer,
   adaptFaq,
   adaptGovernorate,
+  adaptNote,
   adaptOrder,
   adaptProduct,
   adaptReview,
@@ -62,6 +63,7 @@ import {
   apiAdminCreateCoupon,
   apiAdminCreateFaq,
   apiAdminCreateGovernorate,
+  apiAdminCreateNote,
   apiAdminCreateProduct,
   apiAdminCreateScent,
   apiAdminCustomers,
@@ -70,6 +72,7 @@ import {
   apiAdminDeleteCoupon,
   apiAdminDeleteFaq,
   apiAdminDeleteGovernorate,
+  apiAdminDeleteNote,
   apiAdminDeleteProduct,
   apiAdminDeleteReview,
   apiAdminDeleteScent,
@@ -80,6 +83,7 @@ import {
   apiAdminMe,
   apiAdminModerateReview,
   apiAdminMoveFaq,
+  apiAdminNotes,
   apiAdminOrders,
   apiAdminRemoveDiscount,
   apiAdminRestoreCategory,
@@ -87,11 +91,14 @@ import {
   apiAdminScents,
   apiAdminSettings,
   apiAdminToggleCollectionVisibility,
+  apiAdminToggleNoteArchive,
+  apiAdminToggleNotePin,
   apiAdminUpdateCategory,
   apiAdminUpdateCollection,
   apiAdminUpdateCoupon,
   apiAdminUpdateFaq,
   apiAdminUpdateGovernorate,
+  apiAdminUpdateNote,
   apiAdminUpdateOrderStatus,
   apiAdminUpdateProduct,
   apiAdminUpdateScent,
@@ -204,12 +211,12 @@ interface StoreContextValue {
   updateScent: (scent: Scent) => Promise<void>;
   deleteScent: (id: string) => Promise<void>;
 
-  // Notes (لا يوجد Backend — تبقى محلية)
-  addNote: (note: Omit<Note, "id" | "pinned" | "archived">) => void;
-  updateNote: (note: Note) => void;
-  deleteNote: (id: string) => void;
-  toggleNotePin: (id: string) => void;
-  toggleNoteArchive: (id: string) => void;
+  // Notes
+  addNote: (note: Omit<Note, "id" | "pinned" | "archived">) => Promise<void>;
+  updateNote: (note: Note) => Promise<void>;
+  deleteNote: (id: string) => Promise<void>;
+  toggleNotePin: (id: string) => Promise<void>;
+  toggleNoteArchive: (id: string) => Promise<void>;
 
   // Reviews
   addReview: (data: { author: string; product: string; productId?: number; rating: number; body: string }) => Promise<void>;
@@ -471,7 +478,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        const [ordersRes, customersRes, couponsRes, reviewsRes, categoriesRes, collectionsRes, faqsRes, govsRes, adminSettingsRes, scentsRes] =
+        const [ordersRes, customersRes, couponsRes, reviewsRes, categoriesRes, collectionsRes, faqsRes, govsRes, adminSettingsRes, scentsRes, notesRes] =
           await Promise.all([
             apiAdminOrders(),
             apiAdminCustomers(),
@@ -483,6 +490,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             apiAdminGovernorates(),
             apiAdminSettings(),
             apiAdminScents(),
+            apiAdminNotes(),
           ]);
         if (cancelled) return;
         setOrders(ordersRes.data.map(adaptOrder));
@@ -493,6 +501,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setCollections(collectionsRes.data.map(adaptCollection));
         setFaqs(faqsRes.data.map(adaptFaq));
         setScents(scentsRes.data.map(adaptScent));
+        setNotes(notesRes.data.map(adaptNote));
         for (const s of scentsRes.data) {
           scentDbIdsBySlug.current.set(s.slug || String(s.id), s.id);
         }
@@ -1107,24 +1116,40 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // ── Notes (محلية — لا Backend) ──────────────────────────────────────────
 
-  const addNote = useCallback((note: Omit<Note, "id" | "pinned" | "archived">) => {
-    setNotes((current) => [{ ...note, id: `note-${Date.now()}`, pinned: false, archived: false }, ...current]);
+  const addNote = useCallback(async (note: Omit<Note, "id" | "pinned" | "archived">) => {
+    const res = await apiAdminCreateNote({
+      title: note.title,
+      description: note.description,
+      color: note.color,
+    });
+    setNotes((current) => [adaptNote(res.data), ...current]);
   }, []);
 
-  const updateNote = useCallback((note: Note) => {
-    setNotes((current) => current.map((item) => (item.id === note.id ? note : item)));
+  const updateNote = useCallback(async (note: Note) => {
+    const res = await apiAdminUpdateNote(Number(note.id), {
+      title: note.title,
+      description: note.description,
+      color: note.color,
+    });
+    const adapted = adaptNote(res.data);
+    setNotes((current) => current.map((item) => (item.id === note.id ? adapted : item)));
   }, []);
 
-  const deleteNote = useCallback((id: string) => {
+  const deleteNote = useCallback(async (id: string) => {
+    await apiAdminDeleteNote(Number(id));
     setNotes((current) => current.filter((item) => item.id !== id));
   }, []);
 
-  const toggleNotePin = useCallback((id: string) => {
-    setNotes((current) => current.map((item) => (item.id === id ? { ...item, pinned: !item.pinned } : item)));
+  const toggleNotePin = useCallback(async (id: string) => {
+    const res = await apiAdminToggleNotePin(Number(id));
+    const adapted = adaptNote(res.data);
+    setNotes((current) => current.map((item) => (item.id === id ? adapted : item)));
   }, []);
 
-  const toggleNoteArchive = useCallback((id: string) => {
-    setNotes((current) => current.map((item) => (item.id === id ? { ...item, archived: !item.archived } : item)));
+  const toggleNoteArchive = useCallback(async (id: string) => {
+    const res = await apiAdminToggleNoteArchive(Number(id));
+    const adapted = adaptNote(res.data);
+    setNotes((current) => current.map((item) => (item.id === id ? adapted : item)));
   }, []);
 
   // ── Reviews ─────────────────────────────────────────────────────────────
