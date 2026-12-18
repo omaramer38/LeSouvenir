@@ -396,8 +396,8 @@ export function CheckoutForm() {
 
             <div className="mt-4">
               <TextArea
-                label="Special Delivery Instructions or Gift Note (Optional)"
-                placeholder="e.g. Please leave at front door, or add a birthday card note."
+                label="Order Notes & Custom Requests (Optional)"
+                placeholder="e.g. Preferred wax color, scent preference, gift card message, or delivery instructions..."
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />

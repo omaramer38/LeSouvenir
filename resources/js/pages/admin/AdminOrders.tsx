@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, Camera, Eye, Printer, ReceiptText, Trash2, X } from "lucide-react";
+import { ArrowLeft, Camera, Eye, MessageSquareText, Printer, ReceiptText, Trash2, X } from "lucide-react";
 import { AdminHeader } from "../../components/admin/AdminHeader";
 import { AdminModal } from "../../components/admin/AdminModal";
 import { AdminSearch } from "../../components/admin/AdminSearch";
@@ -239,6 +239,15 @@ export function AdminOrders() {
                 {(order.orderedItems ?? []).length > 3 && (
                   <p className="text-xs text-foreground/45">+{(order.orderedItems ?? []).length - 3} more</p>
                 )}
+                {order.notes && (
+                  <p
+                    title={order.notes}
+                    className="mt-1 flex items-center gap-1 truncate rounded bg-[#FFF0EC] px-1.5 py-0.5 text-[11px] font-semibold text-[#C9184A]"
+                  >
+                    <MessageSquareText size={11} className="shrink-0" />
+                    <span className="truncate">{order.notes}</span>
+                  </p>
+                )}
               </AdminTd>
               <AdminTd className="font-bold text-[#C9184A]">{formatCurrency(order.total)}</AdminTd>
               <AdminTd className="text-foreground/70">
@@ -377,6 +386,17 @@ export function AdminOrders() {
               </div>
             </div>
 
+            {viewing.notes && (
+              <div className="rounded-lg border border-[#C9184A]/25 bg-[#FFF8F5] p-4">
+                <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.18em] text-[#C9184A]">
+                  <MessageSquareText size={14} /> Customer Notes
+                </p>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+                  {viewing.notes}
+                </p>
+              </div>
+            )}
+
             <div className="rounded-lg border border-border p-4">
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#C9184A]">Payment</p>
               <div className="mt-3 grid gap-1.5 text-sm text-foreground/75">
@@ -408,11 +428,6 @@ export function AdminOrders() {
                   </div>
                 )}
                 <div className="flex justify-between"><span>Order Date</span><span className="font-semibold">{formatDate(viewing.date)}</span></div>
-                {viewing.notes && (
-                  <div className="rounded-md bg-[#FFF8F5] p-3 text-sm text-foreground/70">
-                    <span className="font-semibold text-foreground/85">Delivery note:</span> {viewing.notes}
-                  </div>
-                )}
                 {viewing.discount ? (
                   <div className="flex justify-between text-[#2E7D57]"><span>Discount</span><span className="font-semibold">-{formatCurrency(viewing.discount)}</span></div>
                 ) : null}
