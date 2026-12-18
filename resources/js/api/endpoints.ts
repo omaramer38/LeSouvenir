@@ -517,6 +517,10 @@ export function apiAdminRestoreCategory(categoryId: number) {
   return api.post<{ data: ApiCategory }>(`/admin/categories/${categoryId}/restore`);
 }
 
+export function apiAdminDeleteCategory(categoryId: number) {
+  return api.del<{ message: string }>(`/admin/categories/${categoryId}`);
+}
+
 export function apiAdminCollections() {
   return api.get<ApiPagination<ApiCollection>>("/admin/collections?per_page=100");
 }

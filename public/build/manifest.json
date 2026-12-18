@@ -1,28 +1,28 @@
 {
-  "_PageHero-BE4pa3Hv.js": {
-    "file": "assets/PageHero-BE4pa3Hv.js",
+  "_PageHero-CIQv69nP.js": {
+    "file": "assets/PageHero-CIQv69nP.js",
     "name": "PageHero",
     "imports": [
       "resources/js/main.tsx"
     ]
   },
-  "_ProductCard-M9sf1TD9.js": {
-    "file": "assets/ProductCard-M9sf1TD9.js",
+  "_ProductCard-ZWlXDre9.js": {
+    "file": "assets/ProductCard-ZWlXDre9.js",
     "name": "ProductCard",
     "imports": [
       "resources/js/main.tsx"
     ]
   },
-  "_ProductGrid-LaL0A_oA.js": {
-    "file": "assets/ProductGrid-LaL0A_oA.js",
+  "_ProductGrid-BZN5Gc_H.js": {
+    "file": "assets/ProductGrid-BZN5Gc_H.js",
     "name": "ProductGrid",
     "imports": [
       "resources/js/main.tsx",
-      "_ProductCard-M9sf1TD9.js"
+      "_ProductCard-ZWlXDre9.js"
     ]
   },
   "resources/js/main.tsx": {
-    "file": "assets/main-C1Nnt5XR.js",
+    "file": "assets/main-CHv2pGWR.js",
     "name": "main",
     "src": "resources/js/main.tsx",
     "isEntry": true,
@@ -48,17 +48,17 @@
     ]
   },
   "resources/js/pages/About.tsx": {
-    "file": "assets/About-BAx8FKWL.js",
+    "file": "assets/About-Bc2qQg-c.js",
     "name": "About",
     "src": "resources/js/pages/About.tsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/main.tsx",
-      "_PageHero-BE4pa3Hv.js"
+      "_PageHero-CIQv69nP.js"
     ]
   },
   "resources/js/pages/Auth.tsx": {
-    "file": "assets/Auth-CpyLt06L.js",
+    "file": "assets/Auth-0bStt1Ru.js",
     "name": "Auth",
     "src": "resources/js/pages/Auth.tsx",
     "isDynamicEntry": true,
@@ -67,7 +67,7 @@
     ]
   },
   "resources/js/pages/Cart.tsx": {
-    "file": "assets/Cart-QnAVqkAp.js",
+    "file": "assets/Cart-BMgbiKJG.js",
     "name": "Cart",
     "src": "resources/js/pages/Cart.tsx",
     "isDynamicEntry": true,
@@ -76,7 +76,7 @@
     ]
   },
   "resources/js/pages/Checkout.tsx": {
-    "file": "assets/Checkout-CkpxmArl.js",
+    "file": "assets/Checkout-BDNcv8Gx.js",
     "name": "Checkout",
     "src": "resources/js/pages/Checkout.tsx",
     "isDynamicEntry": true,
@@ -85,49 +85,49 @@
     ]
   },
   "resources/js/pages/CollectionsPage.tsx": {
-    "file": "assets/CollectionsPage-BE5GOWYp.js",
+    "file": "assets/CollectionsPage-BDxsXRbG.js",
     "name": "CollectionsPage",
     "src": "resources/js/pages/CollectionsPage.tsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/main.tsx",
-      "_PageHero-BE4pa3Hv.js",
-      "_ProductGrid-LaL0A_oA.js",
-      "_ProductCard-M9sf1TD9.js"
+      "_PageHero-CIQv69nP.js",
+      "_ProductGrid-BZN5Gc_H.js",
+      "_ProductCard-ZWlXDre9.js"
     ]
   },
   "resources/js/pages/Contact.tsx": {
-    "file": "assets/Contact-D8NgWtFo.js",
+    "file": "assets/Contact-DrWwsJNA.js",
     "name": "Contact",
     "src": "resources/js/pages/Contact.tsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/main.tsx",
-      "_PageHero-BE4pa3Hv.js"
+      "_PageHero-CIQv69nP.js"
     ]
   },
   "resources/js/pages/FAQ.tsx": {
-    "file": "assets/FAQ-oaHchQ-v.js",
+    "file": "assets/FAQ-ChPhYKLw.js",
     "name": "FAQ",
     "src": "resources/js/pages/FAQ.tsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/main.tsx",
-      "_PageHero-BE4pa3Hv.js"
+      "_PageHero-CIQv69nP.js"
     ]
   },
   "resources/js/pages/Home.tsx": {
-    "file": "assets/Home-9fh7Hr46.js",
+    "file": "assets/Home-CrrCBfb4.js",
     "name": "Home",
     "src": "resources/js/pages/Home.tsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/main.tsx",
-      "_ProductCard-M9sf1TD9.js"
+      "_ProductCard-ZWlXDre9.js"
     ]
   },
   "resources/js/pages/NotFound.tsx": {
-    "file": "assets/NotFound-CiLcXMKN.js",
+    "file": "assets/NotFound-lUddxrQo.js",
     "name": "NotFound",
     "src": "resources/js/pages/NotFound.tsx",
     "isDynamicEntry": true,
@@ -136,28 +136,28 @@
     ]
   },
   "resources/js/pages/Policies.tsx": {
-    "file": "assets/Policies-ClJVzS46.js",
+    "file": "assets/Policies-Df2qwfBm.js",
     "name": "Policies",
     "src": "resources/js/pages/Policies.tsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/main.tsx",
-      "_PageHero-BE4pa3Hv.js"
+      "_PageHero-CIQv69nP.js"
     ]
   },
   "resources/js/pages/ProductDetails.tsx": {
-    "file": "assets/ProductDetails-CqOg4Mxd.js",
+    "file": "assets/ProductDetails-Cl-ureHE.js",
     "name": "ProductDetails",
     "src": "resources/js/pages/ProductDetails.tsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/main.tsx",
-      "_ProductGrid-LaL0A_oA.js",
-      "_ProductCard-M9sf1TD9.js"
+      "_ProductGrid-BZN5Gc_H.js",
+      "_ProductCard-ZWlXDre9.js"
     ]
   },
   "resources/js/pages/Profile.tsx": {
-    "file": "assets/Profile-DpcKpL1d.js",
+    "file": "assets/Profile-CtfNen8k.js",
     "name": "Profile",
     "src": "resources/js/pages/Profile.tsx",
     "isDynamicEntry": true,
@@ -166,27 +166,27 @@
     ]
   },
   "resources/js/pages/Shop.tsx": {
-    "file": "assets/Shop-TSO-VcP3.js",
+    "file": "assets/Shop-DGYacqLh.js",
     "name": "Shop",
     "src": "resources/js/pages/Shop.tsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/main.tsx",
-      "_PageHero-BE4pa3Hv.js",
-      "_ProductGrid-LaL0A_oA.js",
-      "_ProductCard-M9sf1TD9.js"
+      "_PageHero-CIQv69nP.js",
+      "_ProductGrid-BZN5Gc_H.js",
+      "_ProductCard-ZWlXDre9.js"
     ]
   },
   "resources/js/pages/Wishlist.tsx": {
-    "file": "assets/Wishlist-C3kLEkrg.js",
+    "file": "assets/Wishlist-DrnCAXmk.js",
     "name": "Wishlist",
     "src": "resources/js/pages/Wishlist.tsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/main.tsx",
-      "_PageHero-BE4pa3Hv.js",
-      "_ProductGrid-LaL0A_oA.js",
-      "_ProductCard-M9sf1TD9.js"
+      "_PageHero-CIQv69nP.js",
+      "_ProductGrid-BZN5Gc_H.js",
+      "_ProductCard-ZWlXDre9.js"
     ]
   }
 }

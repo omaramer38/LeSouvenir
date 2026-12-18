@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Archive, ArchiveRestore, CheckCircle2, Edit2, ImageIcon, Plus } from "lucide-react";
+import { Archive, ArchiveRestore, CheckCircle2, Edit2, ImageIcon, Plus, Trash2 } from "lucide-react";
 import { AdminHeader } from "../../components/admin/AdminHeader";
 import { AdminModal } from "../../components/admin/AdminModal";
 import { AdminSearch } from "../../components/admin/AdminSearch";
@@ -19,13 +19,15 @@ interface CategoryForm {
 }
 
 export function AdminCategories() {
-  const { categoryCards, addCategoryCard, updateCategoryCard, archiveCategoryCard, restoreCategoryCard } = useStore();
+  const { categoryCards, addCategoryCard, updateCategoryCard, archiveCategoryCard, restoreCategoryCard, deleteCategoryCard } = useStore();
 
   const [query, setQuery] = useState("");
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingCard, setEditingCard] = useState<CategoryCardItem | null>(null);
   const [form, setForm] = useState<CategoryForm>({ name: "", copy: "", image: "" });
   const [archiveTarget, setArchiveTarget] = useState<CategoryCardItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CategoryCardItem | null>(null);
+  const [actionError, setActionError] = useState("");
   const [formError, setFormError] = useState("");
 
   const filtered = useMemo(() => {
@@ -129,6 +131,17 @@ export function AdminCategories() {
               <Archive size={14} /> Archive
             </Button>
           )}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setActionError("");
+              setDeleteTarget(card);
+            }}
+            className="flex items-center gap-1.5 text-red-600 hover:bg-red-50"
+          >
+            <Trash2 size={14} /> Delete
+          </Button>
         </div>
       </div>
     </article>
@@ -149,6 +162,12 @@ export function AdminCategories() {
       <div className="mb-5">
         <AdminSearch value={query} onChange={setQuery} placeholder="Search categories..." />
       </div>
+
+      {actionError && (
+        <div className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+          {actionError}
+        </div>
+      )}
 
       {active.length > 0 && (
         <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">{active.map(renderCard)}</div>
@@ -224,6 +243,25 @@ export function AdminCategories() {
         confirmLabel="Archive Category"
         onConfirm={() => archiveTarget && archiveCategoryCard(archiveTarget.id)}
         onCancel={() => setArchiveTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete Category Permanently"
+        message={`Permanently delete "${deleteTarget?.name}" and remove its image from the server? This action cannot be undone.`}
+        confirmLabel="Delete Permanently"
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          try {
+            setActionError("");
+            await deleteCategoryCard(deleteTarget.id);
+          } catch (err) {
+            setActionError(err instanceof Error && err.message ? err.message : "Unable to delete category.");
+          } finally {
+            setDeleteTarget(null);
+          }
+        }}
+        onCancel={() => setDeleteTarget(null)}
       />
     </>
   );

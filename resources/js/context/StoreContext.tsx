@@ -66,6 +66,7 @@ import {
   apiAdminCreateScent,
   apiAdminCustomers,
   apiAdminDeleteCollection,
+  apiAdminDeleteCategory,
   apiAdminDeleteCoupon,
   apiAdminDeleteFaq,
   apiAdminDeleteGovernorate,
@@ -231,6 +232,7 @@ interface StoreContextValue {
   updateCategoryCard: (id: string, patch: Partial<CategoryCardItem>) => Promise<void>;
   archiveCategoryCard: (id: string) => Promise<void>;
   restoreCategoryCard: (id: string) => Promise<void>;
+  deleteCategoryCard: (id: string) => Promise<void>;
 
   // Settings
   updateSettings: (patch: Partial<StoreSettings>) => Promise<void>;
@@ -1317,6 +1319,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const deleteCategoryCard = useCallback(async (id: string) => {
+    await apiAdminDeleteCategory(Number(id));
+    setCategoryCards((current) => current.filter((card) => String(card.id) !== String(id)));
+  }, []);
+
   // ── Settings (Admin) ────────────────────────────────────────────────────
 
   /** دمج الإعدادات الجديدة مع المحافظات الحالية (المحافظات جدول مستقل). */
@@ -1499,6 +1506,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       updateCategoryCard,
       archiveCategoryCard,
       restoreCategoryCard,
+      deleteCategoryCard,
       updateSettings,
       loginCustomer,
       registerCustomer,
@@ -1575,6 +1583,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       updateCategoryCard,
       archiveCategoryCard,
       restoreCategoryCard,
+      deleteCategoryCard,
       updateSettings,
       loginCustomer,
       registerCustomer,
