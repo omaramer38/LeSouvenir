@@ -106,9 +106,7 @@ class CheckoutService
                 $cartProductIds = $lockedProducts->pluck('id')->all();
                 $cartCollectionIds = $lockedProducts->flatMap(fn ($p) => $p->collections->pluck('id'))->unique()->values()->all();
                 $this->couponService->assertValidCoupon($coupon, $subtotalCents, $cartProductIds, $cartCollectionIds);
-                $discountCents = $coupon->type === 'percentage'
-                    ? Money::percentDiscount($subtotalCents, $coupon->value)
-                    : Money::fixedDiscount($subtotalCents, $coupon->value);
+                $discountCents = $this->couponService->computeEligibleDiscountCents($coupon, $lockedProducts, $items);
             }
 
             // 6) الشحن: تكلفة المحافظة أو defaultShippingCost أو 0 فوق حد الشحن المجاني

@@ -4,9 +4,11 @@ namespace App\Services;
 
 use App\Exceptions\Domain\InvalidCoupon;
 use App\Models\Coupon;
+use App\Models\Product;
 use App\Repositories\Contracts\CouponRepositoryInterface;
 use App\Support\Money;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
@@ -65,6 +67,66 @@ class CouponService
         if ($coupon->applies_to === 'collections' && array_intersect($cartCollectionIds, $coupon->collections->pluck('id')->all()) === []) {
             throw new InvalidCoupon("This discount code doesn't apply to the items in your cart.");
         }
+    }
+
+    /**
+     * التحقق من أن المنتج لا يجمع بين عرض/خصم حالي وكوبون خصم، وحساب قيمة الخصم
+     * على المنتجات غير المخفضة المؤهلة فقط (منع تكديس الخصومات).
+     *
+     * @param  array<int, array{product_id: int, quantity: int}>  $items
+     */
+    public function computeEligibleDiscountCents(Coupon $coupon, EloquentCollection $products, array $items): int
+    {
+        $allowedProductIds = $coupon->applies_to === 'products' ? $coupon->products->pluck('id')->all() : null;
+        $allowedCollectionIds = $coupon->applies_to === 'collections' ? $coupon->collections->pluck('id')->all() : null;
+
+        $eligibleSubtotalCents = 0;
+        $matchedSaleItem = false;
+
+        foreach ($items as $item) {
+            $product = $products->firstWhere('id', (int) $item['product_id']);
+            if (! $product) {
+                continue;
+            }
+
+            if ($allowedProductIds !== null && ! in_array($product->id, $allowedProductIds, true)) {
+                continue;
+            }
+            if ($allowedCollectionIds !== null) {
+                $productColIds = $product->collections->pluck('id')->all();
+                if (array_intersect($productColIds, $allowedCollectionIds) === []) {
+                    continue;
+                }
+            }
+
+            if ($this->isProductOnSale($product)) {
+                $matchedSaleItem = true;
+                continue;
+            }
+
+            $eligibleSubtotalCents += Money::toCents($product->price) * (int) $item['quantity'];
+        }
+
+        if ($eligibleSubtotalCents === 0) {
+            if ($matchedSaleItem) {
+                throw new InvalidCoupon('Discount codes cannot be applied to products that are already on sale.');
+            }
+            throw new InvalidCoupon("This discount code doesn't apply to the items in your cart.");
+        }
+
+        return $coupon->type === 'percentage'
+            ? Money::percentDiscount($eligibleSubtotalCents, $coupon->value)
+            : Money::fixedDiscount($eligibleSubtotalCents, $coupon->value);
+    }
+
+    public function isProductOnSale(Product $product): bool
+    {
+        if ($product->discount_percent !== null && (float) $product->discount_percent > 0) {
+            return true;
+        }
+
+        return $product->original_price !== null
+            && Money::toCents($product->original_price) > Money::toCents($product->price);
     }
 
     /**
