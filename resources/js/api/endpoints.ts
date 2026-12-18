@@ -624,6 +624,19 @@ export function apiAdminToggleNoteArchive(noteId: number) {
   return api.post<{ data: ApiNote }>(`/admin/notes/${noteId}/toggle-archive`);
 }
 
+export function apiAdminResetOperationalData() {
+  return api.post<{
+    message: string;
+    summary: {
+      deleted_orders: number;
+      deleted_payments: number;
+      deleted_customers: number;
+      deleted_visits: number;
+      deleted_proof_files: number;
+    };
+  }>("/admin/system/reset-operational-data", { confirm: "RESET" });
+}
+
 export function apiAdminSettings() {
   return api.get<{ data: ApiSettings }>("/admin/settings");
 }

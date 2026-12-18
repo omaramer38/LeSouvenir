@@ -86,6 +86,7 @@ import {
   apiAdminNotes,
   apiAdminOrders,
   apiAdminRemoveDiscount,
+  apiAdminResetOperationalData,
   apiAdminRestoreCategory,
   apiAdminReviews,
   apiAdminScents,
@@ -241,8 +242,15 @@ interface StoreContextValue {
   restoreCategoryCard: (id: string) => Promise<void>;
   deleteCategoryCard: (id: string) => Promise<void>;
 
-  // Settings
+  // Settings & System
   updateSettings: (patch: Partial<StoreSettings>) => Promise<void>;
+  resetOperationalData: () => Promise<{
+    deleted_orders: number;
+    deleted_payments: number;
+    deleted_customers: number;
+    deleted_visits: number;
+    deleted_proof_files: number;
+  }>;
 
   // Customer Auth
   loginCustomer: (email: string, password: string) => Promise<boolean>;
@@ -719,6 +727,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     apiAdminLogout().catch(() => {});
     setAdminToken(null);
     setIsAdmin(false);
+  }, []);
+
+  const resetOperationalData = useCallback(async () => {
+    const res = await apiAdminResetOperationalData();
+    setOrders([]);
+    setCustomers([]);
+    setReviews([]);
+    setProducts((current) => current.map((p) => ({ ...p, viewsCount: 0 })));
+    setDiscounts((current) => current.map((d) => ({ ...d, usedCount: 0 })));
+    return res.summary;
   }, []);
 
   const openAuthModal = useCallback((mode: "login" | "register" = "login") => {
@@ -1533,6 +1551,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       restoreCategoryCard,
       deleteCategoryCard,
       updateSettings,
+      resetOperationalData,
       loginCustomer,
       registerCustomer,
       updateCustomerProfile,
@@ -1610,6 +1629,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       restoreCategoryCard,
       deleteCategoryCard,
       updateSettings,
+      resetOperationalData,
       loginCustomer,
       registerCustomer,
       updateCustomerProfile,

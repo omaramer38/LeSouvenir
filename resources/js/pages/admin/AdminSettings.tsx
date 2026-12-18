@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { CheckCircle2, Phone, Truck, CreditCard, Home as HomeIcon, FileText, Mail, Plus, Trash2, Save, Send } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Phone, Truck, CreditCard, Home as HomeIcon, FileText, Mail, Plus, Trash2, Save, Send } from "lucide-react";
 import { AdminHeader } from "../../components/admin/AdminHeader";
+import { ConfirmDialog } from "../../components/admin/ConfirmDialog";
 import { ImageUpload } from "../../components/admin/ImageUpload";
 import { Button } from "../../components/ui/Button";
 import { Field, TextArea } from "../../components/ui/Field";
@@ -8,7 +9,7 @@ import { apiAdminTestEmail } from "../../api/endpoints";
 import { useStore } from "../../context/StoreContext";
 import type { GovernorateDelivery } from "../../types";
 
-type Tab = "contact" | "delivery" | "payment" | "mail" | "homepage" | "policies";
+type Tab = "contact" | "delivery" | "payment" | "mail" | "homepage" | "policies" | "data";
 
 const tabs: { id: Tab; label: string; icon: typeof Phone }[] = [
   { id: "contact", label: "Contact", icon: Phone },
@@ -17,6 +18,7 @@ const tabs: { id: Tab; label: string; icon: typeof Phone }[] = [
   { id: "mail", label: "Email & SMTP", icon: Mail },
   { id: "homepage", label: "Homepage", icon: HomeIcon },
   { id: "policies", label: "Policies", icon: FileText },
+  { id: "data", label: "Data Reset", icon: AlertTriangle },
 ];
 
 function SavedToast({ visible }: { visible: boolean }) {
@@ -29,9 +31,13 @@ function SavedToast({ visible }: { visible: boolean }) {
 }
 
 export function AdminSettings() {
-  const { settings, updateSettings } = useStore();
+  const { settings, updateSettings, resetOperationalData } = useStore();
   const [tab, setTab] = useState<Tab>("contact");
   const [saved, setSaved] = useState(false);
+  const [resetInput, setResetInput] = useState("");
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [resetResult, setResetResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Contact
   const [contact, setContact] = useState(settings.contact);
@@ -575,6 +581,98 @@ export function AdminSettings() {
             </div>
           </form>
         )}
+
+        {/* DATA RESET */}
+        {tab === "data" && (
+          <div className="grid gap-5 rounded-lg border border-red-200 bg-white p-5 shadow-sm sm:p-6">
+            <div>
+              <h2 className="flex items-center gap-2 font-display text-2xl font-bold text-red-700">
+                <AlertTriangle size={22} /> Reset Orders, Customers & Analytics
+              </h2>
+              <p className="mt-1 text-sm text-foreground/65">
+                Clear all test/live operational data before going live or starting fresh, without touching any of your catalog or studio data.
+              </p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-lg border border-red-200 bg-red-50/70 p-4 text-xs text-red-900">
+                <p className="font-bold uppercase tracking-wider text-red-700">Will Be Permanently Deleted</p>
+                <ul className="mt-2 list-disc space-y-1 pl-4">
+                  <li>All orders, order items, payments & revenue history</li>
+                  <li>All customer accounts (non-admin users) & reviews</li>
+                  <li>All payment proof screenshots on the server</li>
+                  <li>All analytics (site visits, product views & coupon usage counts)</li>
+                </ul>
+              </div>
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-900">
+                <p className="font-bold uppercase tracking-wider text-emerald-700">Will Be Preserved 100%</p>
+                <ul className="mt-2 list-disc space-y-1 pl-4">
+                  <li>Your Admin account & login session</li>
+                  <li>All products & uploaded product images</li>
+                  <li>All categories, collections, scents & admin notes</li>
+                  <li>All FAQs, coupons, shipping governorates & settings</li>
+                </ul>
+              </div>
+            </div>
+
+            <div className="grid gap-3 border-t border-border pt-4 sm:max-w-sm">
+              <Field
+                label='Type "RESET" to confirm'
+                placeholder="RESET"
+                value={resetInput}
+                onChange={(e) => setResetInput(e.target.value)}
+              />
+              <Button
+                type="button"
+                disabled={resetInput.trim() !== "RESET" || resetting}
+                onClick={() => setResetConfirmOpen(true)}
+                className="bg-red-600 text-white hover:bg-red-700 disabled:opacity-45"
+              >
+                <Trash2 size={15} /> {resetting ? "Resetting..." : "Delete Orders, Customers & Analytics"}
+              </Button>
+            </div>
+
+            {resetResult && (
+              <div
+                className={`rounded-lg border px-4 py-3 text-sm font-semibold ${
+                  resetResult.ok
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                    : "border-red-200 bg-red-50 text-red-700"
+                }`}
+              >
+                {resetResult.text}
+              </div>
+            )}
+          </div>
+        )}
+
+        <ConfirmDialog
+          open={resetConfirmOpen}
+          title="Confirm Operational Data Reset"
+          message="Are you sure you want to permanently delete all orders, payments, customer accounts, and analytics? Products, images, categories, scents, notes, and settings will remain untouched."
+          confirmLabel="Yes, Delete Operational Data"
+          onConfirm={async () => {
+            setResetConfirmOpen(false);
+            setResetting(true);
+            setResetResult(null);
+            try {
+              const summary = await resetOperationalData();
+              setResetInput("");
+              setResetResult({
+                ok: true,
+                text: `Reset complete: removed ${summary.deleted_orders} order(s), ${summary.deleted_customers} customer(s), ${summary.deleted_visits} visit record(s), and ${summary.deleted_proof_files} proof file(s). Catalog, images, notes, and categories were preserved.`,
+              });
+            } catch (err) {
+              setResetResult({
+                ok: false,
+                text: err instanceof Error && err.message ? err.message : "Unable to reset operational data.",
+              });
+            } finally {
+              setResetting(false);
+            }
+          }}
+          onCancel={() => setResetConfirmOpen(false)}
+        />
 
         <p className="mt-4 flex items-center gap-1.5 text-xs font-semibold text-foreground/45">
           <CheckCircle2 size={13} className="text-[#2F6F73]" /> Changes are saved to this store instantly.

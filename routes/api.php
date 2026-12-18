@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\Admin\AdminReviewController;
 use App\Http\Controllers\Api\Admin\AdminScentController;
 use App\Http\Controllers\Api\Admin\AdminUploadController;
 use App\Http\Controllers\Api\Admin\AdminSettingsController;
+use App\Http\Controllers\Api\Admin\AdminSystemController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\Customer\CheckoutController;
 use App\Http\Controllers\Api\Customer\CustomerController;
@@ -165,6 +166,9 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::delete('notes/{note}', [AdminNoteController::class, 'destroy'])->whereNumber('note');
         Route::post('notes/{note}/toggle-pin', [AdminNoteController::class, 'togglePin'])->whereNumber('note');
         Route::post('notes/{note}/toggle-archive', [AdminNoteController::class, 'toggleArchive'])->whereNumber('note');
+
+        // System Reset (Orders, Payments, Customers & Analytics only)
+        Route::post('system/reset-operational-data', [AdminSystemController::class, 'resetOperationalData']);
 
         // Reviews
         Route::get('reviews', [AdminReviewController::class, 'index']);
