@@ -44,7 +44,8 @@ export function ProductDetails() {
     );
   }
 
-  const hasScents = product.availableScents && product.availableScents.length > 0;
+  const activeAvailableScents = (product.availableScents ?? []).filter((scent) => scent.available !== false);
+  const hasScents = activeAvailableScents.length > 0;
   const maxStock = product.stockQuantity !== null && product.stockQuantity !== undefined ? product.stockQuantity : Infinity;
   const images = product.images?.length ? product.images : [product.image];
   const related = products
@@ -155,7 +156,7 @@ export function ProductDetails() {
           {hasScents && (
             <div className="space-y-3">
               <ExpandableScentList
-                scents={product.availableScents!}
+                scents={activeAvailableScents}
                 selectedScent={selectedScent}
                 onSelectScent={handleSelectScent}
                 hasError={Boolean(validationError)}

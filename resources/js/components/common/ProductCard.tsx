@@ -13,7 +13,7 @@ export function ProductCard({ product, index = 0 }: { product: Product; index?: 
   const { addToCart, toggleWishlist, wishlist } = useStore();
   const wished = wishlist.includes(product.id);
   const isUnavailable = !product.inStock;
-  const hasVariants = Boolean(product.availableScents && product.availableScents.length > 0);
+  const hasVariants = Boolean(product.availableScents?.some((scent) => scent.available !== false));
   const images = product.images?.length ? product.images : [product.image];
   const multi = images.length > 1;
 

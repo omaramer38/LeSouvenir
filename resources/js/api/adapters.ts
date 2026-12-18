@@ -81,7 +81,7 @@ export function adaptProduct(apiProduct: ApiProduct): Product {
         id: scent.slug || String(scent.id),
         name: scent.name,
         description: scent.description ?? undefined,
-        available: scent.is_available ?? true,
+        available: scent.is_active !== false && (scent.is_available ?? true),
         priceAdjustment: toNumber(scent.price_adjustment),
         image: scent.image ?? undefined,
       }))

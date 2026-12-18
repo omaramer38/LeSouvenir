@@ -359,7 +359,7 @@ class CheckoutService
             if (isset($item['scent_name']) && is_string($item['scent_name']) && trim($item['scent_name']) !== '' && $product->scents->isNotEmpty()) {
                 $requestedScent = mb_strtolower(trim($item['scent_name']));
                 $validScent = $product->scents->contains(
-                    fn ($s) => mb_strtolower(trim((string) $s->name)) === $requestedScent
+                    fn ($s) => $s->is_active && mb_strtolower(trim((string) $s->name)) === $requestedScent
                 );
                 if (! $validScent) {
                     throw new InvalidArgumentException('The selected scent is not available for this product.');

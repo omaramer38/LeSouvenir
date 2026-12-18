@@ -588,15 +588,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const addToCart = useCallback((product: Product, selectedScent?: string, quantity = 1) => {
+    if (!product.inStock || product.stockQuantity === 0 || quantity < 1) return;
     setCart((current) => {
+      const maxStock = product.stockQuantity !== null && product.stockQuantity !== undefined ? product.stockQuantity : Infinity;
       const existingIndex = current.findIndex(
         (item) => item.product.id === product.id && (item.selectedScent || "") === (selectedScent || ""),
       );
       if (existingIndex === -1) {
-        return [...current, { product, selectedScent, quantity }];
+        return [...current, { product, selectedScent, quantity: Math.min(quantity, maxStock) }];
       }
       return current.map((item, idx) =>
-        idx === existingIndex ? { ...item, quantity: item.quantity + quantity } : item,
+        idx === existingIndex ? { ...item, quantity: Math.min(item.quantity + quantity, maxStock) } : item,
       );
     });
     setCartOpen(true);
@@ -609,11 +611,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           (item) => !(item.product.id === productId && (item.selectedScent || "") === (selectedScent || "")),
         );
       }
-      return current.map((item) =>
-        item.product.id === productId && (item.selectedScent || "") === (selectedScent || "")
-          ? { ...item, quantity }
-          : item,
-      );
+      return current.map((item) => {
+        if (item.product.id === productId && (item.selectedScent || "") === (selectedScent || "")) {
+          const maxStock =
+            item.product.stockQuantity !== null && item.product.stockQuantity !== undefined
+              ? item.product.stockQuantity
+              : Infinity;
+          return { ...item, quantity: Math.min(quantity, maxStock) };
+        }
+        return item;
+      });
     });
   }, []);
 
