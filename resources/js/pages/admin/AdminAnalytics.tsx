@@ -144,7 +144,7 @@ export function AdminAnalytics() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <AdminHeader
           title="Analytics & Reports"
-          copy="Accurate sales, orders, conversion rate, and storefront traffic — powered by cached SQL aggregates."
+          copy="Track your sales, orders, conversion rate, and store traffic."
         />
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex flex-wrap rounded-lg border border-border bg-white p-1">
