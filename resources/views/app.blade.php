@@ -88,6 +88,10 @@
     <title>{{ $siteName }} — Handcrafted Scented Candles &amp; Home Fragrance in Egypt</title>
     <meta name="description" content="{{ $description }}" />
     <meta name="robots" content="index, follow" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png" />
+    <link rel="icon" type="image/png" href="/logo.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/logo.png" />
     <link rel="canonical" href="{{ $canonicalUrl }}" />
     <link rel="sitemap" type="application/xml" title="Sitemap" href="{{ url('/sitemap.xml') }}" />
     <link rel="alternate" type="text/markdown" title="LLMs Guide" href="{{ url('/llms.txt') }}" />
