@@ -32,8 +32,8 @@ class AdminScentController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
-            'description' => ['nullable', 'string', 'max:500'],
+            'name' => ['required', 'string', 'max:80'],
+            'description' => ['nullable', 'string', 'max:255'],
             'is_active' => ['nullable', 'boolean'],
         ]);
 
@@ -68,8 +68,8 @@ class AdminScentController extends Controller
         $scent = Scent::findOrFail($scentId);
 
         $data = $request->validate([
-            'name' => ['sometimes', 'required', 'string', 'max:100'],
-            'description' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'name' => ['sometimes', 'required', 'string', 'max:80'],
+            'description' => ['sometimes', 'nullable', 'string', 'max:255'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
