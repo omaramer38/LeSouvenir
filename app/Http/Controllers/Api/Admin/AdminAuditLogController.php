@@ -24,10 +24,15 @@ class AdminAuditLogController extends Controller
     {
         $this->authorize('viewAny', AuditLog::class);
 
+        $filters = $request->validate([
+            'action' => ['nullable', 'string', 'max:80'],
+            'entity_type' => ['nullable', 'string', 'max:80'],
+        ]);
+
         return AuditLogResource::collection(
             $this->audit->paginate(
-                $request->input('action'),
-                $request->input('entity_type'),
+                $filters['action'] ?? null,
+                $filters['entity_type'] ?? null,
                 $this->perPage($request, 20),
             )
         )->response();

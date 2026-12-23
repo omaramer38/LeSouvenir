@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\Coupon;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -10,6 +11,13 @@ class UpdateCouponRequest extends FormRequest
     public function authorize(): bool
     {
         return $this->user()?->isAdmin() ?? false;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('code') && is_string($this->input('code'))) {
+            $this->merge(['code' => mb_strtoupper(trim($this->input('code')))]);
+        }
     }
 
     public function rules(): array
@@ -21,8 +29,9 @@ class UpdateCouponRequest extends FormRequest
             'type' => ['sometimes', 'string', Rule::in(['percentage', 'fixed'])],
             'value' => [
                 'sometimes', 'numeric', 'gt:0',
-                function ($attribute, $value, $fail) {
-                    if ($this->input('type') === 'percentage' && (float) $value > 100) {
+                function ($attribute, $value, $fail) use ($couponId) {
+                    $type = $this->input('type') ?? Coupon::whereKey($couponId)->value('type');
+                    if ($type === 'percentage' && (float) $value > 100) {
                         $fail('Percentage value must not exceed 100.');
                     }
                 },

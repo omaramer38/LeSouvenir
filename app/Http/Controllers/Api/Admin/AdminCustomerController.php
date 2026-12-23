@@ -24,8 +24,12 @@ class AdminCustomerController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:150'],
+        ]);
+
         return UserResource::collection(
-            $this->customers->paginate($request->input('search'), $this->perPage($request, 20))
+            $this->customers->paginate($validated['search'] ?? null, $this->perPage($request, 20))
         )->response();
     }
 
@@ -64,22 +68,24 @@ class AdminCustomerController extends Controller
 
         User::where('role', 'customer')
             ->whereNotNull('email')
-            ->select(['name', 'email'])
-            ->get()
-            ->each(function ($user) use (&$recipients) {
-                $key = strtolower(trim($user->email));
-                if ($key !== '' && filter_var($key, FILTER_VALIDATE_EMAIL)) {
-                    $recipients[$key] = $user->name;
+            ->select(['id', 'name', 'email'])
+            ->chunkById(200, function ($users) use (&$recipients) {
+                foreach ($users as $user) {
+                    $key = strtolower(trim($user->email));
+                    if ($key !== '' && filter_var($key, FILTER_VALIDATE_EMAIL)) {
+                        $recipients[$key] = $user->name;
+                    }
                 }
             });
 
         Order::whereNotNull('customer_email')
-            ->select(['customer_name', 'customer_email'])
-            ->get()
-            ->each(function ($order) use (&$recipients) {
-                $key = strtolower(trim((string) $order->customer_email));
-                if ($key !== '' && ! isset($recipients[$key]) && filter_var($key, FILTER_VALIDATE_EMAIL)) {
-                    $recipients[$key] = $order->customer_name;
+            ->select(['id', 'customer_name', 'customer_email'])
+            ->chunkById(200, function ($orders) use (&$recipients) {
+                foreach ($orders as $order) {
+                    $key = strtolower(trim((string) $order->customer_email));
+                    if ($key !== '' && ! isset($recipients[$key]) && filter_var($key, FILTER_VALIDATE_EMAIL)) {
+                        $recipients[$key] = $order->customer_name;
+                    }
                 }
             });
 

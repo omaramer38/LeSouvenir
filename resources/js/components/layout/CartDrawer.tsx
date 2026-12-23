@@ -137,8 +137,13 @@ export function CartDrawer() {
                               <span className="w-6 text-center text-xs font-bold text-foreground">{item.quantity}</span>
                               <button
                                 type="button"
-                                className="grid h-7 w-7 place-items-center rounded-md hover:bg-white text-foreground/70 transition"
+                                className="grid h-7 w-7 place-items-center rounded-md hover:bg-white text-foreground/70 transition disabled:opacity-35"
                                 onClick={() => updateCartQuantity(item.product.id, item.quantity + 1, item.selectedScent, item.note)}
+                                disabled={
+                                  item.product.stockQuantity !== null &&
+                                  item.product.stockQuantity !== undefined &&
+                                  item.quantity >= item.product.stockQuantity
+                                }
                                 aria-label="Increase quantity"
                               >
                                 <Plus size={13} />

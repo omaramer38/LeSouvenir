@@ -96,7 +96,7 @@ class AdminOrderController extends Controller
      */
     public function paymentProof(int $paymentId): StreamedResponse|JsonResponse
     {
-        $payment = Payment::findOrFail($paymentId);
+        $payment = Payment::with('order')->findOrFail($paymentId);
         $this->authorize('update', $payment->order);
 
         if (! $payment->proof_path || ! Storage::disk('local')->exists($payment->proof_path)) {
@@ -144,22 +144,26 @@ class AdminOrderController extends Controller
         $ids = array_values(array_unique(array_map('intval', $data['payment_ids'])));
         $payments = Payment::with('order')->whereIn('id', $ids)->whereNotNull('proof_path')->get();
 
-        $deletedCount = DB::transaction(function () use ($payments, $request) {
-            $count = 0;
+        $pathsToDelete = [];
+        $deletedCount = DB::transaction(function () use ($payments, $request, &$pathsToDelete) {
+            $idsToClear = [];
             foreach ($payments as $payment) {
                 $this->authorize('update', $payment->order);
-                $oldPath = $payment->proof_path;
-                MediaStorage::deletePrivateProof($oldPath);
-                $payment->forceFill(['proof_path' => null])->save();
-                $count++;
+                if ($payment->proof_path) {
+                    $pathsToDelete[] = $payment->proof_path;
+                }
+                $idsToClear[] = $payment->id;
             }
 
+            $count = count($idsToClear);
             if ($count > 0) {
+                Payment::whereIn('id', $idsToClear)->update(['proof_path' => null]);
+
                 $this->audit->record(
                     'payment.proofs_bulk_deleted',
                     'payment',
                     null,
-                    ['payment_ids' => $payments->pluck('id')->all()],
+                    ['payment_ids' => $idsToClear],
                     ['deleted_count' => $count],
                     $request->user()->id,
                     'admin',
@@ -170,6 +174,11 @@ class AdminOrderController extends Controller
 
             return $count;
         });
+
+        // حذف الملفات فقط بعد نجاح commit على قاعدة البيانات
+        foreach ($pathsToDelete as $oldPath) {
+            MediaStorage::deletePrivateProof($oldPath);
+        }
 
         return response()->json(['deleted_count' => $deletedCount]);
     }
@@ -184,20 +193,21 @@ class AdminOrderController extends Controller
         $days = (int) $data['older_than_days'];
         $cutoff = now()->subDays($days);
 
-        $dbCount = DB::transaction(function () use ($cutoff) {
-            $payments = Payment::whereNotNull('proof_path')
+        $pathsToDelete = [];
+        $dbCount = DB::transaction(function () use ($cutoff, &$pathsToDelete) {
+            $pathsToDelete = Payment::whereNotNull('proof_path')
                 ->where('created_at', '<=', $cutoff)
-                ->get();
+                ->pluck('proof_path')
+                ->all();
 
-            $count = 0;
-            foreach ($payments as $payment) {
-                MediaStorage::deletePrivateProof($payment->proof_path);
-                $payment->forceFill(['proof_path' => null])->save();
-                $count++;
-            }
-
-            return $count;
+            return Payment::whereNotNull('proof_path')
+                ->where('created_at', '<=', $cutoff)
+                ->update(['proof_path' => null]);
         });
+
+        foreach ($pathsToDelete as $path) {
+            MediaStorage::deletePrivateProof($path);
+        }
 
         // تنظيف الملفات اليتيمة في storage/app/private/proofs التي لا يرتبط بها أي Payment نشط
         $referenced = Payment::whereNotNull('proof_path')->pluck('proof_path')->flip()->all();

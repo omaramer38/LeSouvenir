@@ -27,7 +27,7 @@ class UserRepository implements UserRepositoryInterface
         return User::where('role', 'customer')
             // إحصاءات الطلبات للوحة الأدمن (AdminCustomers) — بلا N+1
             ->withCount('orders as orders_count')
-            ->withSum('orders as total_spent', 'total')
+            ->withSum(['orders as total_spent' => fn ($q) => $q->where('status', '!=', 'cancelled')], 'total')
             ->when($search !== null && $search !== '', function ($query) use ($search) {
                 $term = '%'.$search.'%';
                 $query->where(function ($q) use ($term) {

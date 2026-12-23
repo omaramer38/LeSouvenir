@@ -206,24 +206,15 @@ class ProductService
         });
     }
 
-    /** حذف ناعم (SoftDeletes) + حذف ملفات صور المنتج من السيرفر لتوفير المساحة. */
+    /** حذف ناعم (SoftDeletes) مع الاحتفاظ بملفات الصور لحماية الطلبات السابقة وإمكانية الاستعادة. */
     public function delete(int $id): void
     {
         DB::transaction(function () use ($id) {
             $product = $this->find($id);
-            $product->loadMissing('images');
 
             $this->audit->record('product.deleted', 'product', $product->id, $this->auditable($product), null, null, 'admin');
 
-            $mainImage = $product->image;
-            $galleryPaths = $product->images->pluck('path')->all();
-
             $product->delete();
-
-            MediaStorage::deletePublicImage($mainImage);
-            foreach ($galleryPaths as $path) {
-                MediaStorage::deletePublicImage($path);
-            }
         });
     }
 
@@ -313,14 +304,19 @@ class ProductService
     private function syncImages(Product $product, array $images): void
     {
         $product->images()->delete();
+        if ($images === []) {
+            return;
+        }
+        $rows = [];
         foreach ($images as $index => $path) {
-            ProductImage::create([
+            $rows[] = [
                 'product_id' => $product->id,
                 'path' => $path,
                 'sort_order' => $index,
                 'is_primary' => $index === 0,
-            ]);
+            ];
         }
+        ProductImage::insert($rows);
     }
 
     /** قبول الحقول الآمنة فقط + تحويلات الأنواع. */
@@ -366,7 +362,8 @@ class ProductService
 
         $candidate = $base;
         $i = 2;
-        while (Product::where('slug', $candidate)
+        while (Product::withTrashed()
+            ->where('slug', $candidate)
             ->when($ignoreId !== null, fn ($q) => $q->where('id', '!=', $ignoreId))
             ->exists()) {
             $candidate = $base.'-'.$i;

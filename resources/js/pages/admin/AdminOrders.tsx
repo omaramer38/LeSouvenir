@@ -122,18 +122,35 @@ export function AdminOrders() {
    * عرض إثبات الدفع: مسار تخزين خاص لا يُعرض مباشرة — يُبث عبر endpoint أدمن محمي
    * (Blob + Authorization header) ثم يُحوَّل إلى Object URL للمعاينة.
    */
+  const closeScreenshotPreview = () => {
+    setScreenshotPreview((current) => {
+      if (current && current.startsWith("blob:")) {
+        URL.revokeObjectURL(current);
+      }
+      return null;
+    });
+  };
+
   const openScreenshot = async (order: Order) => {
     if (!order.paymentScreenshot) return;
     if (order.paymentScreenshot.startsWith("data:")) {
+      closeScreenshotPreview();
       setScreenshotPreview(order.paymentScreenshot);
       return;
     }
     if (!order.paymentId) return;
     try {
       const blob = await apiAdminPaymentProof(order.paymentId);
-      setScreenshotPreview(URL.createObjectURL(blob));
+      const nextUrl = URL.createObjectURL(blob);
+      setScreenshotPreview((current) => {
+        if (current && current.startsWith("blob:")) {
+          URL.revokeObjectURL(current);
+        }
+        return nextUrl;
+      });
     } catch {
-      setScreenshotPreview(null);
+      closeScreenshotPreview();
+      setFeedback("Unable to load payment screenshot.");
     }
   };
 
@@ -476,7 +493,7 @@ export function AdminOrders() {
       {screenshotPreview && (
         <div
           className="fixed inset-0 z-[70] grid place-items-center bg-[#1A0A0E]/80 p-4 backdrop-blur-sm"
-          onClick={() => setScreenshotPreview(null)}
+          onClick={closeScreenshotPreview}
         >
           <button
             type="button"

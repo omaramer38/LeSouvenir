@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Link, useParams } from "react-router";
 import { PageHero } from "../components/common/PageHero";
 import { ProductGrid } from "../components/products/ProductGrid";
@@ -27,7 +28,7 @@ export function CollectionsPage() {
               key={collection.id || collection.slug}
               className="overflow-hidden rounded-xl border border-border bg-card shadow-sm transition hover:shadow-md"
             >
-              <img src={collection.image} alt={collection.name} className="h-72 w-full object-cover" />
+              <img src={collection.image} alt={collection.name} loading="lazy" decoding="async" className="h-72 w-full object-cover" />
               <div className="p-6">
                 <span
                   className="inline-block rounded-md px-2.5 py-1 text-xs font-bold text-white mb-2"
@@ -52,7 +53,13 @@ export function CollectionsPage() {
 export function CollectionDetail() {
   const { slug } = useParams();
   const { products, collections } = useStore();
-  const collection = collections.find((item) => item.slug === slug) ?? collections[0];
+  const collection = collections.find((item) => item.slug === slug);
+
+  const collectionProducts = useMemo(() => {
+    if (!collection) return [];
+    const slugSet = new Set(collection.productSlugs);
+    return products.filter((product) => slugSet.has(product.slug));
+  }, [collection, products]);
 
   if (!collection) {
     return (
@@ -64,8 +71,6 @@ export function CollectionDetail() {
       </div>
     );
   }
-
-  const collectionProducts = products.filter((product) => collection.productSlugs.includes(product.slug));
 
   return (
     <>

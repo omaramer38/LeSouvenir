@@ -38,6 +38,26 @@ export function CheckoutForm() {
   });
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(initialPayment);
+
+  // Sync contact & payment defaults once async /me and /store/settings resolve on direct page refresh
+  useEffect(() => {
+    if (!currentUser) return;
+    setContact((prev) => ({
+      email: prev.email || currentUser.email || "",
+      firstName: prev.firstName || currentUser.firstName || "",
+      lastName: prev.lastName || currentUser.lastName || "",
+      primaryPhone: prev.primaryPhone || currentUser.phone || "",
+      secondaryPhone: prev.secondaryPhone || "",
+    }));
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (paymentMethod === "instapay" && !settings.payment.instapay && settings.payment.vodafone) {
+      setPaymentMethod("vodafone");
+    } else if (paymentMethod === "vodafone" && !settings.payment.vodafone && settings.payment.instapay) {
+      setPaymentMethod("instapay");
+    }
+  }, [settings.payment, paymentMethod]);
   const [paymentScreenshot, setPaymentScreenshot] = useState("");
   // مسار الإثبات المخزن (من طبقة الرفع) — يُرسل للـCheckout بدل الـBase64
   const [proofPath, setProofPath] = useState("");
@@ -507,7 +527,7 @@ export function CheckoutForm() {
               <>
                 <div className="max-h-72 overflow-y-auto divide-y divide-border/60 my-4 pr-1">
                   {cart.map((item, idx) => (
-                    <div key={`${item.product.id}-${item.selectedScent || idx}`} className="flex gap-3 py-3 text-sm">
+                    <div key={`${item.product.id}-${item.selectedScent || "none"}-${item.note || ""}-${idx}`} className="flex gap-3 py-3 text-sm">
                       <img
                         src={item.product.image}
                         alt={item.product.name}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Banknote,
   BarChart3,
@@ -117,16 +117,23 @@ export function AdminAnalytics() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const requestSeqRef = useRef(0);
+
   const load = useCallback(async (selectedDays: PeriodDays, refresh = false) => {
+    const seq = ++requestSeqRef.current;
     setLoading(true);
     setError("");
     try {
       const res = await apiAdminAnalyticsReport(selectedDays, refresh);
+      if (seq !== requestSeqRef.current) return;
       setReport(res);
     } catch {
+      if (seq !== requestSeqRef.current) return;
       setError("Unable to load analytics right now. Please try again.");
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 

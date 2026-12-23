@@ -56,7 +56,11 @@ class AdminSettingsController extends Controller
 
             return response()->json(['message' => "Test email sent successfully to {$data['to']}."]);
         } catch (\Throwable $e) {
-            return response()->json(['message' => 'SMTP Error: '.$e->getMessage()], 422);
+            report($e);
+
+            return response()->json([
+                'message' => 'Failed to send test email. Please check your SMTP host, port, encryption, and credentials.',
+            ], 422);
         }
     }
 }

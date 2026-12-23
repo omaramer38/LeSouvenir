@@ -88,7 +88,7 @@ export function AdminDiscounts() {
       setError("Please add a discount code.");
       return;
     }
-    if (form.value <= 0 || (form.type === "percentage" && form.value > 100)) {
+    if (!Number.isFinite(form.value) || form.value <= 0 || (form.type === "percentage" && form.value > 100)) {
       setError(form.type === "percentage" ? "Percentage must be between 1 and 100." : "Value must be greater than zero.");
       return;
     }

@@ -18,8 +18,12 @@ class AdminReviewController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        $filters = $request->validate([
+            'status' => ['nullable', 'string', 'in:pending,approved,hidden'],
+        ]);
+
         return ReviewResource::collection(
-            $this->reviews->paginateAdmin($request->input('status'), $this->perPage($request, 20))
+            $this->reviews->paginateAdmin($filters['status'] ?? null, $this->perPage($request, 20))
         )->response();
     }
 

@@ -66,7 +66,10 @@ class OrderService
     public function changeStatus(int $orderId, string $newStatus, ?int $actorId = null, string $actorRole = 'admin', array $context = []): Order
     {
         return DB::transaction(function () use ($orderId, $newStatus, $actorId, $actorRole, $context) {
-            $order = $this->find($orderId);
+            $order = Order::whereKey($orderId)->lockForUpdate()->first();
+            if (! $order) {
+                throw (new ModelNotFoundException())->setModel(Order::class, [$orderId]);
+            }
             $oldStatus = $order->status;
 
             if ($oldStatus === $newStatus) {
@@ -121,7 +124,10 @@ class OrderService
     public function changePaymentStatus(int $paymentId, string $newStatus, ?int $actorId = null, string $actorRole = 'admin', array $context = []): Payment
     {
         return DB::transaction(function () use ($paymentId, $newStatus, $actorId, $actorRole, $context) {
-            $payment = $this->findPayment($paymentId);
+            $payment = Payment::with('order')->whereKey($paymentId)->lockForUpdate()->first();
+            if (! $payment) {
+                throw (new ModelNotFoundException())->setModel(Payment::class, [$paymentId]);
+            }
             $oldStatus = $payment->status;
 
             if ($oldStatus === $newStatus) {
@@ -133,11 +139,12 @@ class OrderService
                 throw new InvalidPaymentTransition("Cannot change payment status from {$oldStatus} to {$newStatus}.");
             }
 
-            $payment->forceFill(['status' => $newStatus])->save();
-
+            $updates = ['status' => $newStatus];
             if ($newStatus === 'verified') {
-                $payment->forceFill(['verified_by' => $actorId, 'verified_at' => now()])->save();
+                $updates['verified_by'] = $actorId;
+                $updates['verified_at'] = now();
             }
+            $payment->forceFill($updates)->save();
 
             $order = $payment->order;
             if ($order && $order->payment_status !== $newStatus) {

@@ -754,6 +754,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     apiAdminLogout().catch(() => {});
     setAdminToken(null);
     setIsAdmin(false);
+    setOrders([]);
+    setCustomers([]);
+    setDiscounts([]);
+    setNotes([]);
   }, []);
 
   const resetOperationalData = useCallback(async () => {
@@ -848,11 +852,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       const res = await apiCheckout(payload);
       const order = adaptOrder(res.data);
-      setOrders((current) => [order, ...current]);
+      if (isAdmin) {
+        setOrders((current) => [order, ...current]);
+      }
       setMyOrders((current) => [order, ...current]);
       return order.id;
     },
-    [settings],
+    [settings, isAdmin],
   );
 
   // ── Orders ──────────────────────────────────────────────────────────────
@@ -1049,45 +1055,45 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const addCollection = useCallback(
     async (col: Omit<Collection, "id" | "slug">) => {
       const image = (await persistImages(col.image ? [col.image] : []))[0] ?? null;
-      try {
-        const res = await apiAdminCreateCollection({
-          name: col.name,
-          type: col.type.toLowerCase(),
-          description: col.description,
-          image,
-          accent: col.accent,
-          is_visible: col.visible,
-          display_order: col.displayOrder,
-        });
-        setCollections((current) => [...current, adaptCollection(res.data)]);
-      } catch {
-        // فشل
-      }
+      const product_ids = products
+        .filter((p) => (col.productSlugs ?? []).includes(p.slug))
+        .map((p) => p.id);
+      const res = await apiAdminCreateCollection({
+        name: col.name,
+        type: col.type.toLowerCase(),
+        description: col.description,
+        image,
+        accent: col.accent,
+        is_visible: col.visible,
+        display_order: col.displayOrder,
+        product_ids,
+      });
+      setCollections((current) => [...current, adaptCollection(res.data)]);
     },
-    [persistImages],
+    [persistImages, products],
   );
 
   const updateCollection = useCallback(
     async (col: Collection) => {
       const image = (await persistImages(col.image ? [col.image] : []))[0] ?? null;
-      try {
-        const res = await apiAdminUpdateCollection(Number(col.id), {
-          name: col.name,
-          type: col.type.toLowerCase(),
-          description: col.description,
-          image,
-          accent: col.accent,
-          is_visible: col.visible,
-          display_order: col.displayOrder,
-        });
-        setCollections((current) =>
-          current.map((item) => (String(item.id) === String(col.id) ? adaptCollection(res.data) : item)),
-        );
-      } catch {
-        // فشل
-      }
+      const product_ids = products
+        .filter((p) => (col.productSlugs ?? []).includes(p.slug))
+        .map((p) => p.id);
+      const res = await apiAdminUpdateCollection(Number(col.id), {
+        name: col.name,
+        type: col.type.toLowerCase(),
+        description: col.description,
+        image,
+        accent: col.accent,
+        is_visible: col.visible,
+        display_order: col.displayOrder,
+        product_ids,
+      });
+      setCollections((current) =>
+        current.map((item) => (String(item.id) === String(col.id) ? adaptCollection(res.data) : item)),
+      );
     },
-    [persistImages],
+    [persistImages, products],
   );
 
   const deleteCollection = useCallback(async (id: string) => {
@@ -1144,7 +1150,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ? {
               ...product,
               availableScents: product.availableScents.map((variant) =>
-                variant.id === scent.id ? { ...variant, id: adapted.id, name: adapted.name, active: adapted.active } : variant,
+                variant.id === scent.id
+                  ? { ...variant, id: adapted.id, name: adapted.name, available: adapted.active }
+                  : variant,
               ),
             }
           : product,
@@ -1445,11 +1453,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const res = await apiAdminUpdateSettings(apiPatch);
           const apiSettings = res.data;
           setSettings((current) => ({
+            ...current,
             contact: { ...current.contact, ...(apiSettings.contact ?? {}) },
             delivery: { ...current.delivery, ...(apiSettings.delivery ?? {}), governorates: current.delivery.governorates },
             payment: { ...current.payment, ...(apiSettings.payment ?? {}) },
             homepage: { ...current.homepage, ...(apiSettings.homepage ?? {}) },
             policies: { ...current.policies, ...(apiSettings.policies ?? {}) },
+            mail: current.mail,
           }));
         }
 
@@ -1482,7 +1492,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
 
       for (const gov of after) {
-        const [nameEn = gov.nameEn ?? gov.name, nameAr = ""] = gov.name.split(" / ");
+        const parts = gov.name.split(" / ");
+        const nameEn = (parts[0] ?? gov.nameEn ?? gov.name).trim();
+        const nameAr = parts.length > 1 ? parts.slice(1).join(" / ").trim() : nameEn;
         if (beforeIds.has(gov.id)) {
           // تحديث قائمة
           try {

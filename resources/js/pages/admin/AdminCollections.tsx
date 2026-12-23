@@ -74,36 +74,40 @@ export function AdminCollections() {
     setProductModalOpen(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return;
 
-    if (editingCollection) {
-      updateCollection({
-        ...editingCollection,
-        name: form.name,
-        type: form.type,
-        description: form.description,
-        image: form.image,
-        accent: form.accent,
-        productSlugs: form.productSlugs,
-        visible: form.visible,
-        displayOrder: form.displayOrder,
-      });
-    } else {
-      addCollection({
-        name: form.name,
-        type: form.type,
-        description: form.description,
-        image: form.image,
-        accent: form.accent,
-        productSlugs: form.productSlugs,
-        visible: form.visible,
-        displayOrder: form.displayOrder,
-      });
-    }
+    try {
+      if (editingCollection) {
+        await updateCollection({
+          ...editingCollection,
+          name: form.name,
+          type: form.type,
+          description: form.description,
+          image: form.image,
+          accent: form.accent,
+          productSlugs: form.productSlugs,
+          visible: form.visible,
+          displayOrder: form.displayOrder,
+        });
+      } else {
+        await addCollection({
+          name: form.name,
+          type: form.type,
+          description: form.description,
+          image: form.image,
+          accent: form.accent,
+          productSlugs: form.productSlugs,
+          visible: form.visible,
+          displayOrder: form.displayOrder,
+        });
+      }
 
-    setIsModalOpen(false);
+      setIsModalOpen(false);
+    } catch (err) {
+      window.alert(err instanceof Error && err.message ? err.message : "Unable to save collection.");
+    }
   };
 
   const toggleProductInCollection = (slug: string) => {

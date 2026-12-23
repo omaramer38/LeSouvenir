@@ -73,6 +73,7 @@ export function Cart() {
                       value={item.quantity}
                       onChange={(event) => {
                         const raw = Number(event.target.value);
+                        if (!Number.isFinite(raw)) return;
                         const max = item.product.stockQuantity ?? Infinity;
                         updateCartQuantity(item.product.id, Math.min(max, Math.max(1, raw)), item.selectedScent, item.note);
                       }}

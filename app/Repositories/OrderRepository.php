@@ -56,7 +56,7 @@ class OrderRepository implements OrderRepositoryInterface
     public function paginateByUser(int $userId, int $perPage = 20): LengthAwarePaginator
     {
         return Order::where('user_id', $userId)
-            ->with(['items', 'payments'])
+            ->with(['items', 'payments.order'])
             ->orderByDesc('placed_at')
             ->paginate($perPage);
     }

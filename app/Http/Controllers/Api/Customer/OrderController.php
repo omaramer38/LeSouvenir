@@ -32,7 +32,7 @@ class OrderController extends Controller
 
         abort_unless($order, 404, 'Order not found.');
 
-        $order->load(['items', 'payments']);
+        $order->load(['items', 'payments.order']);
 
         return (new OrderResource($order))->response();
     }

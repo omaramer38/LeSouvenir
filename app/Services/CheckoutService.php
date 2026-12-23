@@ -85,6 +85,9 @@ class CheckoutService
 
         $order = DB::transaction(function () use ($items, $customer, $paymentMethod, $governorateName, $couponCode, $proofPath, $notes, $userId, $idempotencyKey) {
             // 1) قفل صفوف المنتجات (SELECT ... FOR UPDATE) — أسعار ومخزون متسقان
+            if (in_array($paymentMethod, self::PROOF_REQUIRED_METHODS, true)) {
+                $this->assertProofNotReused($proofPath);
+            }
             $productIds = array_values(array_unique(array_column($items, 'product_id')));
             $lockedProducts = $this->products->findByIdsForUpdate($productIds);
             $lockedProducts->load(['collections', 'scents']);
@@ -214,7 +217,7 @@ class CheckoutService
             'city' => $customer['city'] ?? null,
             'district' => $customer['district'] ?? null,
             'street_address' => $customer['street_address'] ?? null,
-            'notes' => $notes !== null && trim($notes) !== '' ? $notes : null,
+            'notes' => $notes !== null && trim($notes) !== '' ? trim($notes) : null,
         ]);
         $order->save();
 
@@ -412,8 +415,16 @@ class CheckoutService
         if (! Storage::disk('local')->exists($path)) {
             throw new InvalidArgumentException('The uploaded payment proof file could not be found. Please upload it again.');
         }
+    }
 
-        if (Payment::where('proof_path', $path)->exists()) {
+    /** فحص عدم إعادة استخدام إيصال الدفع داخل المعاملة لمنع الـ race condition. */
+    private function assertProofNotReused(?string $proofPath): void
+    {
+        if ($proofPath === null || trim($proofPath) === '') {
+            throw new InvalidArgumentException('A payment proof screenshot is required for this payment method.');
+        }
+        $path = trim($proofPath);
+        if (Payment::where('proof_path', $path)->lockForUpdate()->exists()) {
             throw new InvalidArgumentException('This payment proof screenshot has already been used for another order.');
         }
     }

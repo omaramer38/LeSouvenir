@@ -84,20 +84,28 @@ export function AdminSettings() {
     }
   }, [settings.mail]);
 
+  useEffect(() => {
+    setContact(settings.contact);
+    setDelivery(settings.delivery);
+    setPayment(settings.payment);
+    setHomepage(settings.homepage);
+    setPolicies(settings.policies);
+  }, [settings.contact, settings.delivery, settings.payment, settings.homepage, settings.policies]);
+
   const flashSaved = () => {
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   };
 
-  const saveContact = (event: FormEvent) => {
+  const saveContact = async (event: FormEvent) => {
     event.preventDefault();
-    updateSettings({ contact });
+    await updateSettings({ contact });
     flashSaved();
   };
 
-  const saveDelivery = (event: FormEvent) => {
+  const saveDelivery = async (event: FormEvent) => {
     event.preventDefault();
-    updateSettings({ delivery });
+    await updateSettings({ delivery });
     flashSaved();
   };
 
@@ -122,20 +130,20 @@ export function AdminSettings() {
     }));
   };
 
-  const savePayment = () => {
-    updateSettings({ payment });
+  const savePayment = async () => {
+    await updateSettings({ payment });
     flashSaved();
   };
 
-  const saveHomepage = (event: FormEvent) => {
+  const saveHomepage = async (event: FormEvent) => {
     event.preventDefault();
-    updateSettings({ homepage });
+    await updateSettings({ homepage });
     flashSaved();
   };
 
-  const savePolicies = (event: FormEvent) => {
+  const savePolicies = async (event: FormEvent) => {
     event.preventDefault();
-    updateSettings({ policies });
+    await updateSettings({ policies });
     flashSaved();
   };
 

@@ -102,7 +102,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new ApiError(0, "Unable to reach the server. Please check your connection and try again.");
   }
 
-  if (response.status === 401) {
+  const isLoginEndpoint = path === "/login" || path === "/admin/login" || path === "/register";
+  if (response.status === 401 && !isLoginEndpoint) {
     notifyUnauthorized(isAdminRequest ? "admin" : "customer");
   }
 

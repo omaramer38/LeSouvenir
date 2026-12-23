@@ -16,6 +16,13 @@ class StoreCouponRequest extends FormRequest
         return $this->user()?->isAdmin() ?? false;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('code') && is_string($this->input('code'))) {
+            $this->merge(['code' => mb_strtoupper(trim($this->input('code')))]);
+        }
+    }
+
     public function rules(): array
     {
         return [
