@@ -27,6 +27,7 @@ class CheckoutRequest extends FormRequest
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:99'],
             'items.*.scent_name' => ['nullable', 'string', 'max:500'],
+            'items.*.customer_note' => ['nullable', 'string', 'max:500'],
 
             'customer.name' => ['required', 'string', 'max:150'],
             'customer.email' => ['nullable', 'string', 'email', 'max:255'],

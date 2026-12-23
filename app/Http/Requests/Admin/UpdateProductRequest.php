@@ -34,6 +34,8 @@ class UpdateProductRequest extends FormRequest
             'is_featured' => ['sometimes', 'boolean'],
             'is_box' => ['sometimes', 'boolean'],
             'box_items_count' => ['sometimes', 'nullable', 'integer', 'min:2', 'max:50'],
+            'allow_customer_notes' => ['sometimes', 'boolean'],
+            'customer_notes_placeholder' => ['sometimes', 'nullable', 'string', 'max:255'],
             'stock_quantity' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'burn_time' => ['sometimes', 'nullable', 'string', 'max:80'],
             'ingredients' => ['sometimes', 'nullable', 'string'],

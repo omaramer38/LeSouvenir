@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { AlertCircle, Check, Sparkles } from "lucide-react";
+import { AlertCircle, Check, MessageSquareText, Sparkles } from "lucide-react";
 import { AdminModal } from "./AdminModal";
 import { MultiImageUpload } from "./MultiImageUpload";
 import { useStore } from "../../context/StoreContext";
 import type { Product, ProductCategory, ScentVariant } from "../../types";
-import { slugify } from "../../utils/format";
 import { Button } from "../ui/Button";
 import { Field, TextArea } from "../ui/Field";
 
@@ -46,9 +45,11 @@ export function ProductEditor({
     stockQuantity: "" as string,
     isBox: false,
     boxItemsCount: "4",
+    allowCustomerNotes: true,
+    customerNotesPlaceholder: "",
     images: [] as string[],
   });
-  const [scentMode, setScentMode] = useState<"all" | "specific">("all");
+  const [scentMode, setScentMode] = useState<"none" | "all" | "specific">("none");
   const [selectedScentIds, setSelectedScentIds] = useState<string[]>([]);
   const [error, setError] = useState("");
 
@@ -65,14 +66,23 @@ export function ProductEditor({
         stockQuantity: product.stockQuantity !== null && product.stockQuantity !== undefined ? String(product.stockQuantity) : "",
         isBox: Boolean(product.isBox),
         boxItemsCount: product.boxItemsCount ? String(product.boxItemsCount) : "4",
+        allowCustomerNotes: product.allowCustomerNotes !== false,
+        customerNotesPlaceholder: product.customerNotesPlaceholder ?? "",
         images: product.images?.length ? product.images : [product.image],
       });
       const linkedIds = product.availableScents?.map((variant) => variant.id).filter(Boolean) ?? [];
-      const activeLinked = linkedIds.filter((id) => activeScents.some((s) => s.id === id));
-      const allLinked =
-        activeLinked.length === activeScents.length && activeScents.every((s) => linkedIds.includes(s.id));
-      setScentMode(allLinked ? "all" : "specific");
-      setSelectedScentIds(allLinked ? activeScents.map((s) => s.id) : linkedIds);
+      if (linkedIds.length === 0) {
+        setScentMode("none");
+        setSelectedScentIds([]);
+      } else {
+        const activeLinked = linkedIds.filter((id) => activeScents.some((s) => s.id === id));
+        const allLinked =
+          activeScents.length > 0 &&
+          activeLinked.length === activeScents.length &&
+          activeScents.every((s) => linkedIds.includes(s.id));
+        setScentMode(allLinked ? "all" : "specific");
+        setSelectedScentIds(allLinked ? activeScents.map((s) => s.id) : linkedIds);
+      }
     } else {
       setForm({
         name: "",
@@ -84,6 +94,8 @@ export function ProductEditor({
         stockQuantity: "",
         isBox: false,
         boxItemsCount: "4",
+        allowCustomerNotes: true,
+        customerNotesPlaceholder: "",
         images: [],
       });
       setScentMode("all");
@@ -91,10 +103,6 @@ export function ProductEditor({
     }
     setError("");
   }, [open, product]);
-
-  // Slug-based so the scents section still appears if the wax-melt category is renamed.
-  const isWaxMelt = slugify(form.category) === "wax-melts";
-  const showScentsSection = isWaxMelt || form.isBox;
 
   const toggleScent = (id: string) => {
     setSelectedScentIds((current) =>
@@ -127,15 +135,16 @@ export function ProductEditor({
       return;
     }
 
-    const chosenScents: ScentVariant[] = showScentsSection
-      ? [
-          // Keep deactivated-but-linked scents on existing products.
-          ...inactiveLinked,
-          ...activeScents
-            .filter((scent) => scentMode === "all" || selectedScentIds.includes(scent.id))
-            .map((scent) => ({ id: scent.id, name: scent.name, description: scent.description })),
-        ]
-      : [];
+    const chosenScents: ScentVariant[] =
+      scentMode === "none"
+        ? []
+        : [
+            // Keep deactivated-but-linked scents on existing products.
+            ...inactiveLinked,
+            ...activeScents
+              .filter((scent) => scentMode === "all" || selectedScentIds.includes(scent.id))
+              .map((scent) => ({ id: scent.id, name: scent.name, description: scent.description })),
+          ];
     const availableScents: ScentVariant[] | undefined = chosenScents.length > 0 ? chosenScents : undefined;
 
     const payload = {
@@ -163,6 +172,8 @@ export function ProductEditor({
       featured: product?.featured ?? false,
       isBox: form.isBox,
       boxItemsCount: form.isBox ? parsedBoxCount : null,
+      allowCustomerNotes: form.allowCustomerNotes,
+      customerNotesPlaceholder: form.customerNotesPlaceholder.trim() || undefined,
       originalPrice: product?.originalPrice,
       discountPercent: product?.discountPercent,
       burnTime: product?.burnTime,
@@ -326,78 +337,118 @@ export function ProductEditor({
           )}
         </div>
 
-        {/* Scents logic — for Wax Melts or Box products */}
-        {showScentsSection && (
-          <div>
-            <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-[#C9184A]">
-              <Sparkles size={12} className="mr-1 inline" /> Scents
-            </p>
-            <div className="rounded-lg border border-border bg-[#FFF8F5] p-4">
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setScentMode("all")}
-                  className={`rounded-full px-4 py-2 text-sm font-bold transition active:scale-95 ${
-                    scentMode === "all"
-                      ? "bg-[#C9184A] text-white shadow-sm"
-                      : "border border-border bg-white text-foreground/60"
-                  }`}
-                >
-                  All Scents
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setScentMode("specific")}
-                  className={`rounded-full px-4 py-2 text-sm font-bold transition active:scale-95 ${
-                    scentMode === "specific"
-                      ? "bg-[#C9184A] text-white shadow-sm"
-                      : "border border-border bg-white text-foreground/60"
-                  }`}
-                >
-                  Select Specific Scents
-                </button>
-              </div>
-
-              {scentMode === "specific" && (
-                <div className="mt-4 grid max-h-44 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
-                  {activeScents.map((scent) => {
-                    const isSelected = selectedScentIds.includes(scent.id);
-                    return (
-                      <button
-                        key={scent.id}
-                        type="button"
-                        onClick={() => toggleScent(scent.id)}
-                        className={`flex items-center justify-between rounded-md border px-3 py-2 text-left text-xs font-semibold transition active:scale-95 ${
-                          isSelected
-                            ? "border-[#C9184A]/40 bg-[#FFF0EC] text-[#C9184A]"
-                            : "border-border bg-white text-foreground/65 hover:border-[#C9184A]/30"
-                        }`}
-                      >
-                        <span>{scent.name}</span>
-                        {isSelected && <Check size={13} />}
-                      </button>
-                    );
-                  })}
-                  {inactiveLinked.map((variant) => (
-                    <span
-                      key={variant.id}
-                      title="This scent is inactive but stays linked to this product"
-                      className="flex items-center justify-between rounded-md border border-dashed border-foreground/20 bg-[#F5EDE8] px-3 py-2 text-left text-xs font-semibold text-foreground/45"
-                    >
-                      <span>{variant.name} (inactive)</span>
-                      <Check size={13} />
-                    </span>
-                  ))}
-                  {activeScents.length === 0 && inactiveLinked.length === 0 && (
-                    <p className="col-span-full text-xs text-foreground/55">
-                      No active scents yet — create some on the Scents page first.
-                    </p>
-                  )}
-                </div>
-              )}
+        {/* Customer Notes / Customization Configuration */}
+        <div className="rounded-lg border border-border bg-[#FFF8F5] p-4">
+          <label className="flex cursor-pointer items-center justify-between gap-3">
+            <div>
+              <p className="flex items-center gap-1.5 text-sm font-bold text-foreground">
+                <MessageSquareText size={15} className="text-[#C9184A]" /> Customer Notes &amp; Custom Requests
+              </p>
+              <p className="text-xs text-foreground/60">
+                Allow customers to write notes (desired shape, color, scent, or gift message) before adding to cart.
+              </p>
             </div>
+            <input
+              type="checkbox"
+              checked={form.allowCustomerNotes}
+              onChange={(e) => setForm({ ...form, allowCustomerNotes: e.target.checked })}
+              className="h-5 w-5 rounded border-border accent-[#C9184A]"
+            />
+          </label>
+          {form.allowCustomerNotes && (
+            <div className="mt-3 border-t border-border/60 pt-3">
+              <Field
+                label="Placeholder Hint (Optional)"
+                value={form.customerNotesPlaceholder}
+                onChange={(e) => setForm({ ...form, customerNotesPlaceholder: e.target.value })}
+                placeholder="e.g. Tell us your preferred color, shape, scent, or gift message..."
+                maxLength={255}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Scents logic — available for ALL products & categories */}
+        <div>
+          <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-[#C9184A]">
+            <Sparkles size={12} className="mr-1 inline" /> Scents (All Categories)
+          </p>
+          <div className="rounded-lg border border-border bg-[#FFF8F5] p-4">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setScentMode("none")}
+                className={`rounded-full px-4 py-2 text-sm font-bold transition active:scale-95 ${
+                  scentMode === "none"
+                    ? "bg-[#1A0A0E] text-white shadow-sm"
+                    : "border border-border bg-white text-foreground/60"
+                }`}
+              >
+                No Scents
+              </button>
+              <button
+                type="button"
+                onClick={() => setScentMode("all")}
+                className={`rounded-full px-4 py-2 text-sm font-bold transition active:scale-95 ${
+                  scentMode === "all"
+                    ? "bg-[#C9184A] text-white shadow-sm"
+                    : "border border-border bg-white text-foreground/60"
+                }`}
+              >
+                All Scents
+              </button>
+              <button
+                type="button"
+                onClick={() => setScentMode("specific")}
+                className={`rounded-full px-4 py-2 text-sm font-bold transition active:scale-95 ${
+                  scentMode === "specific"
+                    ? "bg-[#C9184A] text-white shadow-sm"
+                    : "border border-border bg-white text-foreground/60"
+                }`}
+              >
+                Select Specific Scents
+              </button>
+            </div>
+
+            {scentMode === "specific" && (
+              <div className="mt-4 grid max-h-44 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
+                {activeScents.map((scent) => {
+                  const isSelected = selectedScentIds.includes(scent.id);
+                  return (
+                    <button
+                      key={scent.id}
+                      type="button"
+                      onClick={() => toggleScent(scent.id)}
+                      className={`flex items-center justify-between rounded-md border px-3 py-2 text-left text-xs font-semibold transition active:scale-95 ${
+                        isSelected
+                          ? "border-[#C9184A]/40 bg-[#FFF0EC] text-[#C9184A]"
+                          : "border-border bg-white text-foreground/65 hover:border-[#C9184A]/30"
+                      }`}
+                    >
+                      <span>{scent.name}</span>
+                      {isSelected && <Check size={13} />}
+                    </button>
+                  );
+                })}
+                {inactiveLinked.map((variant) => (
+                  <span
+                    key={variant.id}
+                    title="This scent is inactive but stays linked to this product"
+                    className="flex items-center justify-between rounded-md border border-dashed border-foreground/20 bg-[#F5EDE8] px-3 py-2 text-left text-xs font-semibold text-foreground/45"
+                  >
+                    <span>{variant.name} (inactive)</span>
+                    <Check size={13} />
+                  </span>
+                ))}
+                {activeScents.length === 0 && inactiveLinked.length === 0 && (
+                  <p className="col-span-full text-xs text-foreground/55">
+                    No active scents yet — create some on the Scents page first.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
-        )}
+        </div>
 
         <div>
           <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-[#C9184A]">Product Images</p>

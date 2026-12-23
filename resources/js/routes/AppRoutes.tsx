@@ -1,5 +1,5 @@
-import { Suspense, lazy } from "react";
-import { Navigate, Route, Routes, useParams } from "react-router";
+import { Suspense, lazy, useEffect } from "react";
+import { Navigate, Route, Routes, useLocation, useParams } from "react-router";
 import { AdminLayout } from "../components/layout/AdminLayout";
 import { StorefrontLayout } from "../components/layout/StorefrontLayout";
 import { AdminLogin } from "../pages/AdminLogin";
@@ -56,9 +56,18 @@ function LoadingScreen() {
   );
 }
 
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [pathname]);
+  return null;
+}
+
 export function AppRoutes() {
   return (
     <Suspense fallback={<LoadingScreen />}>
+      <ScrollToTop />
       <Routes>
         <Route path="/admin/login" element={<AdminLogin />} />
         <Route path="/admin" element={<AdminLayout />}>

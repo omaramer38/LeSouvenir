@@ -25,6 +25,8 @@ class Product extends Model
         'is_featured',
         'is_box',
         'box_items_count',
+        'allow_customer_notes',
+        'customer_notes_placeholder',
         'stock_quantity',
         'burn_time',
         'ingredients',
@@ -42,6 +44,7 @@ class Product extends Model
             'is_featured' => 'boolean',
             'is_box' => 'boolean',
             'box_items_count' => 'integer',
+            'allow_customer_notes' => 'boolean',
             'stock_quantity' => 'integer',
             'notes' => 'array',
         ];

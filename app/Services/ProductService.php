@@ -332,7 +332,8 @@ class ProductService
     {
         $allowed = [
             'category_id', 'name', 'slug', 'subtitle', 'description', 'price', 'original_price',
-            'discount_percent', 'image', 'is_featured', 'is_box', 'box_items_count', 'stock_quantity', 'burn_time',
+            'discount_percent', 'image', 'is_featured', 'is_box', 'box_items_count',
+            'allow_customer_notes', 'customer_notes_placeholder', 'stock_quantity', 'burn_time',
             'ingredients', 'how_to_use', 'safety', 'notes',
         ];
 

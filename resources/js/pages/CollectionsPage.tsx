@@ -38,7 +38,7 @@ export function CollectionsPage() {
                 <h2 className="font-display text-3xl font-bold text-foreground">{collection.name}</h2>
                 <p className="mt-3 text-sm leading-7 text-foreground/70">{collection.description}</p>
                 <Link to={`/collections/${collection.slug}`} className="mt-5 inline-flex">
-                  <Button>Shop edit</Button>
+                  <Button>Shop</Button>
                 </Link>
               </div>
             </article>

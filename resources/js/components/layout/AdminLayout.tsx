@@ -100,14 +100,14 @@ export function AdminLayout() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMobileOpen(false)}
-              className="fixed inset-0 z-40 bg-[#1A0A0E]/60 backdrop-blur-sm lg:hidden"
+              className="fixed inset-0 z-[60] bg-[#1A0A0E]/60 lg:hidden"
             />
             <motion.aside
               initial={{ x: "-100%" }}
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
               transition={{ type: "spring", damping: 28, stiffness: 300 }}
-              className="no-scrollbar fixed inset-y-0 left-0 z-50 w-72 overflow-y-auto bg-[#1A0A0E] p-4 text-white shadow-2xl lg:hidden"
+              className="no-scrollbar fixed inset-y-0 left-0 z-[70] w-72 overflow-y-auto bg-[#1A0A0E] p-4 text-white shadow-2xl lg:hidden"
             >
               <button
                 type="button"

@@ -18,6 +18,7 @@ class OrderItem extends Model
     protected $fillable = [
         'product_name',
         'scent_name',
+        'customer_note',
         'quantity',
         'image_path',
     ];

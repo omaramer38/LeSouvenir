@@ -237,6 +237,9 @@ class CheckoutService
                 'product_id' => $product->id,
                 'product_name' => $product->name,
                 'scent_name' => isset($item['scent_name']) && $item['scent_name'] !== '' ? (string) $item['scent_name'] : null,
+                'customer_note' => isset($item['customer_note']) && trim((string) $item['customer_note']) !== ''
+                    ? mb_substr(trim((string) $item['customer_note']), 0, 500)
+                    : null,
                 'unit_price' => Money::fromCents($unitPriceCents),
                 'quantity' => (int) $item['quantity'],
                 'line_total' => Money::fromCents($lineTotalCents),

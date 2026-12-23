@@ -125,22 +125,47 @@ export function Profile() {
           ) : (
             <div className="grid gap-4">
               {myOrders.map((order) => (
-                <article key={order.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
-                  <div className="flex items-center gap-4">
-                    <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#2F6F73]/10 text-[#2F6F73]">
-                      <Package size={20} />
-                    </div>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-bold text-foreground">{order.id}</h3>
-                        <OrderStatusBadge status={order.status} />
+                <article key={order.id} className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#2F6F73]/10 text-[#2F6F73]">
+                        <Package size={20} />
                       </div>
-                      <p className="mt-0.5 text-xs text-foreground/60">
-                        {formatDate(order.date)} · {order.items} item{order.items === 1 ? "" : "s"}
-                      </p>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-bold text-foreground">{order.id}</h3>
+                          <OrderStatusBadge status={order.status} />
+                        </div>
+                        <p className="mt-0.5 text-xs text-foreground/60">
+                          {formatDate(order.date)} · {order.items} item{order.items === 1 ? "" : "s"}
+                        </p>
+                      </div>
                     </div>
+                    <span className="font-display text-lg font-bold text-[#C9184A]">{formatCurrency(order.total)}</span>
                   </div>
-                  <span className="font-display text-lg font-bold text-[#C9184A]">{formatCurrency(order.total)}</span>
+                  {(order.orderedItems ?? []).length > 0 && (
+                    <div className="mt-4 grid gap-2 border-t border-border/60 pt-3">
+                      {(order.orderedItems ?? []).map((item, idx) => (
+                        <div key={idx} className="rounded-xl bg-[#FFF8F5] px-3 py-2 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-foreground">
+                              {item.productName}
+                              {item.selectedScent ? (
+                                <span className="ml-1.5 text-[#C9184A]">· {item.selectedScent}</span>
+                              ) : null}
+                              <span className="ml-1 text-foreground/50">×{item.quantity}</span>
+                            </span>
+                            <span className="font-semibold text-foreground/75">
+                              {formatCurrency(item.unitPrice * item.quantity)}
+                            </span>
+                          </div>
+                          {item.customerNote && (
+                            <p className="mt-1 text-[11px] text-foreground/70">Note: {item.customerNote}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </article>
               ))}
             </div>

@@ -29,6 +29,8 @@ class ProductResource extends JsonResource
             'is_featured' => $this->is_featured,
             'is_box' => (bool) $this->is_box,
             'box_items_count' => $this->box_items_count !== null ? (int) $this->box_items_count : null,
+            'allow_customer_notes' => $this->allow_customer_notes !== false,
+            'customer_notes_placeholder' => $this->customer_notes_placeholder,
             'stock_quantity' => $this->stock_quantity,
             'views_count' => (int) ($this->views_count ?? 0),
             'burn_time' => $this->burn_time,

@@ -68,7 +68,12 @@ export function Invoice({ order }: { order: Order }) {
         <tbody className="divide-y divide-border/60">
           {(order.orderedItems ?? []).map((item, index) => (
             <tr key={index}>
-              <td className="py-3 font-semibold text-foreground">{item.productName}</td>
+              <td className="py-3">
+                <p className="font-semibold text-foreground">{item.productName}</p>
+                {item.customerNote && (
+                  <p className="mt-0.5 text-xs text-foreground/65">Note: {item.customerNote}</p>
+                )}
+              </td>
               <td className="py-3 text-foreground/65">{item.selectedScent || "—"}</td>
               <td className="py-3 text-center">{item.quantity}</td>
               <td className="py-3 text-right">{formatCurrency(item.unitPrice)}</td>

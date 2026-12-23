@@ -175,9 +175,9 @@ interface StoreContextValue {
   authModalOpen: boolean;
   authModalMode: "login" | "register";
   cartTotal: number;
-  addToCart: (product: Product, selectedScent?: string, quantity?: number) => void;
-  updateCartQuantity: (productId: number, quantity: number, selectedScent?: string) => void;
-  removeFromCart: (productId: number, selectedScent?: string) => void;
+  addToCart: (product: Product, selectedScent?: string, quantity?: number, note?: string) => void;
+  updateCartQuantity: (productId: number, quantity: number, selectedScent?: string, note?: string) => void;
+  removeFromCart: (productId: number, selectedScent?: string, note?: string) => void;
   clearCart: () => void;
   setCartOpen: (open: boolean) => void;
   toggleWishlist: (productId: number) => void;
@@ -587,15 +587,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const addToCart = useCallback((product: Product, selectedScent?: string, quantity = 1) => {
+  const addToCart = useCallback((product: Product, selectedScent?: string, quantity = 1, note?: string) => {
     if (!product.inStock || product.stockQuantity === 0 || quantity < 1) return;
+    const cleanNote = note?.trim() || undefined;
     setCart((current) => {
       const maxStock = product.stockQuantity !== null && product.stockQuantity !== undefined ? product.stockQuantity : Infinity;
       const existingIndex = current.findIndex(
-        (item) => item.product.id === product.id && (item.selectedScent || "") === (selectedScent || ""),
+        (item) =>
+          item.product.id === product.id &&
+          (item.selectedScent || "") === (selectedScent || "") &&
+          (item.note || "") === (cleanNote || ""),
       );
       if (existingIndex === -1) {
-        return [...current, { product, selectedScent, quantity: Math.min(quantity, maxStock) }];
+        return [...current, { product, selectedScent, note: cleanNote, quantity: Math.min(quantity, maxStock) }];
       }
       return current.map((item, idx) =>
         idx === existingIndex ? { ...item, quantity: Math.min(item.quantity + quantity, maxStock) } : item,
@@ -604,15 +608,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setCartOpen(true);
   }, []);
 
-  const updateCartQuantity = useCallback((productId: number, quantity: number, selectedScent?: string) => {
+  const updateCartQuantity = useCallback((productId: number, quantity: number, selectedScent?: string, note?: string) => {
+    const cleanNote = note?.trim() || "";
     setCart((current) => {
       if (quantity <= 0) {
         return current.filter(
-          (item) => !(item.product.id === productId && (item.selectedScent || "") === (selectedScent || "")),
+          (item) =>
+            !(
+              item.product.id === productId &&
+              (item.selectedScent || "") === (selectedScent || "") &&
+              (item.note || "") === cleanNote
+            ),
         );
       }
       return current.map((item) => {
-        if (item.product.id === productId && (item.selectedScent || "") === (selectedScent || "")) {
+        if (
+          item.product.id === productId &&
+          (item.selectedScent || "") === (selectedScent || "") &&
+          (item.note || "") === cleanNote
+        ) {
           const maxStock =
             item.product.stockQuantity !== null && item.product.stockQuantity !== undefined
               ? item.product.stockQuantity
@@ -624,10 +638,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const removeFromCart = useCallback((productId: number, selectedScent?: string) => {
+  const removeFromCart = useCallback((productId: number, selectedScent?: string, note?: string) => {
+    const cleanNote = note?.trim() || "";
     setCart((current) =>
       current.filter(
-        (item) => !(item.product.id === productId && (item.selectedScent || "") === (selectedScent || "")),
+        (item) =>
+          !(
+            item.product.id === productId &&
+            (item.selectedScent || "") === (selectedScent || "") &&
+            (item.note || "") === cleanNote
+          ),
       ),
     );
   }, []);
@@ -806,6 +826,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           product_id: item.productId,
           quantity: item.quantity,
           scent_name: item.selectedScent,
+          customer_note: item.customerNote,
         })),
         customer: {
           name: data.customer,
@@ -913,6 +934,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         is_featured: product.featured ?? false,
         is_box: Boolean(product.isBox),
         box_items_count: product.isBox ? (product.boxItemsCount ?? 4) : null,
+        allow_customer_notes: product.allowCustomerNotes !== false,
+        customer_notes_placeholder: product.customerNotesPlaceholder ?? null,
         stock_quantity: product.stockQuantity !== undefined ? product.stockQuantity : (product.inStock ? null : 0),
         burn_time: product.burnTime ?? null,
         ingredients: product.ingredients,
@@ -964,6 +987,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         is_featured: product.featured ?? false,
         is_box: Boolean(product.isBox),
         box_items_count: product.isBox ? (product.boxItemsCount ?? 4) : null,
+        allow_customer_notes: product.allowCustomerNotes !== false,
+        customer_notes_placeholder: product.customerNotesPlaceholder ?? null,
         stock_quantity: product.stockQuantity !== undefined ? product.stockQuantity : (product.inStock ? null : 0),
         burn_time: product.burnTime ?? null,
         ingredients: product.ingredients,

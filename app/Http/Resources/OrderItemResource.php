@@ -17,6 +17,7 @@ class OrderItemResource extends JsonResource
             'product_id' => $this->product_id,
             'product_name' => $this->product_name,
             'scent_name' => $this->scent_name,
+            'customer_note' => $this->customer_note,
             'unit_price' => $this->unit_price,
             'quantity' => $this->quantity,
             'line_total' => $this->line_total,

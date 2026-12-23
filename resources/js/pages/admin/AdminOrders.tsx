@@ -228,13 +228,23 @@ export function AdminOrders() {
               <AdminTd className="text-foreground/70">{formatDate(order.date)}</AdminTd>
               <AdminTd className="max-w-[260px]">
                 {(order.orderedItems ?? []).slice(0, 3).map((item, index) => (
-                  <p key={index} className="truncate text-xs">
-                    <span className="font-semibold text-foreground">{item.productName}</span>
-                    {item.selectedScent && (
-                      <span className="ml-1 text-[#C9184A]">· {item.selectedScent}</span>
+                  <div key={index} className="mb-1 last:mb-0">
+                    <p className="truncate text-xs">
+                      <span className="font-semibold text-foreground">{item.productName}</span>
+                      {item.selectedScent && (
+                        <span className="ml-1 text-[#C9184A]">· {item.selectedScent}</span>
+                      )}
+                      <span className="text-foreground/45"> ×{item.quantity}</span>
+                    </p>
+                    {item.customerNote && (
+                      <p
+                        title={item.customerNote}
+                        className="mt-0.5 truncate pl-2 text-[11px] text-foreground/65 italic"
+                      >
+                        Note: {item.customerNote}
+                      </p>
                     )}
-                    <span className="text-foreground/45"> ×{item.quantity}</span>
-                  </p>
+                  </div>
                 ))}
                 {(order.orderedItems ?? []).length > 3 && (
                   <p className="text-xs text-foreground/45">+{(order.orderedItems ?? []).length - 3} more</p>
@@ -372,15 +382,23 @@ export function AdminOrders() {
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#C9184A]">Products & Selected Scents</p>
               <div className="mt-3 grid gap-2">
                 {(viewing.orderedItems ?? []).map((item, index) => (
-                  <div key={index} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-[#FFF8F5] px-3 py-2.5 text-sm">
-                    <div>
-                      <span className="font-bold text-foreground">{item.productName}</span>
-                      {item.selectedScent && (
-                        <Badge tone="rose" >{item.selectedScent}</Badge>
-                      )}
-                      <span className="text-foreground/50"> ×{item.quantity}</span>
+                  <div key={index} className="rounded-md bg-[#FFF8F5] px-3 py-2.5 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-bold text-foreground">{item.productName}</span>
+                        {item.selectedScent && (
+                          <Badge tone="rose">{item.selectedScent}</Badge>
+                        )}
+                        <span className="text-foreground/50"> ×{item.quantity}</span>
+                      </div>
+                      <span className="font-semibold">{formatCurrency(item.unitPrice * item.quantity)}</span>
                     </div>
-                    <span className="font-semibold">{formatCurrency(item.unitPrice * item.quantity)}</span>
+                    {item.customerNote && (
+                      <p className="mt-1.5 flex items-start gap-1.5 rounded border border-[#C9184A]/20 bg-white px-2.5 py-1.5 text-xs text-foreground/85">
+                        <MessageSquareText size={13} className="mt-0.5 shrink-0 text-[#C9184A]" />
+                        <span className="break-words"><strong className="text-[#C9184A]">Note:</strong> {item.customerNote}</span>
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>

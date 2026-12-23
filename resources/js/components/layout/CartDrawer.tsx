@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Minus, Plus, ShoppingBag, Sparkles, X } from "lucide-react";
+import { MessageSquareText, Minus, Plus, ShoppingBag, Sparkles, X } from "lucide-react";
 import { Link } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
 import { useStore } from "../../context/StoreContext";
@@ -79,8 +79,8 @@ export function CartDrawer() {
                 </div>
               ) : (
                 <div className="grid gap-3.5">
-                  {cart.map((item) => {
-                    const itemKey = `${item.product.id}-${item.selectedScent || "default"}`;
+                  {cart.map((item, idx) => {
+                    const itemKey = `${item.product.id}-${item.selectedScent || "default"}-${item.note || ""}-${idx}`;
                     return (
                       <article
                         key={itemKey}
@@ -97,7 +97,7 @@ export function CartDrawer() {
                               <h3 className="font-bold text-foreground truncate text-base">{item.product.name}</h3>
                               <button
                                 type="button"
-                                onClick={() => removeFromCart(item.product.id, item.selectedScent)}
+                                onClick={() => removeFromCart(item.product.id, item.selectedScent, item.note)}
                                 className="h-7 w-7 grid place-items-center rounded-lg text-foreground/45 hover:bg-red-50 hover:text-[#C9184A] transition shrink-0"
                                 aria-label={`Remove ${item.product.name}`}
                               >
@@ -113,6 +113,12 @@ export function CartDrawer() {
                             ) : (
                               <p className="text-xs text-foreground/55">{item.product.subtitle}</p>
                             )}
+                            {item.note && (
+                              <p className="mt-1.5 flex items-start gap-1 rounded-md border border-border bg-[#FFF8F5] px-2 py-1 text-[11px] leading-snug text-foreground/80">
+                                <MessageSquareText size={11} className="mt-0.5 shrink-0 text-[#C9184A]" />
+                                <span className="break-words">{item.note}</span>
+                              </p>
+                            )}
                           </div>
 
                           <div className="mt-3 flex items-center justify-between">
@@ -123,7 +129,7 @@ export function CartDrawer() {
                               <button
                                 type="button"
                                 className="grid h-7 w-7 place-items-center rounded-md hover:bg-white text-foreground/70 transition"
-                                onClick={() => updateCartQuantity(item.product.id, item.quantity - 1, item.selectedScent)}
+                                onClick={() => updateCartQuantity(item.product.id, item.quantity - 1, item.selectedScent, item.note)}
                                 aria-label="Decrease quantity"
                               >
                                 <Minus size={13} />
@@ -132,7 +138,7 @@ export function CartDrawer() {
                               <button
                                 type="button"
                                 className="grid h-7 w-7 place-items-center rounded-md hover:bg-white text-foreground/70 transition"
-                                onClick={() => updateCartQuantity(item.product.id, item.quantity + 1, item.selectedScent)}
+                                onClick={() => updateCartQuantity(item.product.id, item.quantity + 1, item.selectedScent, item.note)}
                                 aria-label="Increase quantity"
                               >
                                 <Plus size={13} />

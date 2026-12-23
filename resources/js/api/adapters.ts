@@ -115,6 +115,8 @@ export function adaptProduct(apiProduct: ApiProduct): Product {
     featured: apiProduct.is_featured,
     isBox: Boolean(apiProduct.is_box),
     boxItemsCount: apiProduct.box_items_count ?? null,
+    allowCustomerNotes: apiProduct.allow_customer_notes !== false,
+    customerNotesPlaceholder: apiProduct.customer_notes_placeholder ?? undefined,
   };
 }
 
@@ -219,6 +221,7 @@ export function adaptOrder(apiOrder: ApiOrder): Order {
     productId: item.product_id ?? 0,
     productName: item.product_name,
     selectedScent: item.scent_name ?? undefined,
+    customerNote: item.customer_note ?? undefined,
     quantity: item.quantity,
     unitPrice: toNumber(item.unit_price),
     image: item.image_path ?? undefined,

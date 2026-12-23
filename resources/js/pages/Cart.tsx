@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { Sparkles, Trash2 } from "lucide-react";
+import { MessageSquareText, Sparkles, Trash2 } from "lucide-react";
 import { useStore } from "../context/StoreContext";
 import { formatCurrency } from "../utils/format";
 import { Button } from "../components/ui/Button";
@@ -20,8 +20,8 @@ export function Cart() {
               </Link>
             </div>
           )}
-          {cart.map((item) => {
-            const itemKey = `${item.product.id}-${item.selectedScent || "default"}`;
+          {cart.map((item, idx) => {
+            const itemKey = `${item.product.id}-${item.selectedScent || "default"}-${item.note || ""}-${idx}`;
             return (
               <article
                 key={itemKey}
@@ -42,13 +42,19 @@ export function Cart() {
                   ) : (
                     <p className="text-sm text-foreground/60">{item.product.subtitle}</p>
                   )}
+                  {item.note && (
+                    <p className="mt-1.5 flex items-start gap-1.5 rounded-lg border border-border bg-[#FFF8F5] px-3 py-1.5 text-xs text-foreground/85">
+                      <MessageSquareText size={13} className="mt-0.5 shrink-0 text-[#C9184A]" />
+                      <span className="break-words"><strong className="text-foreground">Note:</strong> {item.note}</span>
+                    </p>
+                  )}
                   <p className="text-sm font-semibold text-foreground/75 pt-1">
                     {formatCurrency(item.product.price)} each
                   </p>
                   <div>
                     <button
                       type="button"
-                      onClick={() => removeFromCart(item.product.id, item.selectedScent)}
+                      onClick={() => removeFromCart(item.product.id, item.selectedScent, item.note)}
                       className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-[#C9184A] hover:underline"
                     >
                       <Trash2 size={13} />
@@ -68,7 +74,7 @@ export function Cart() {
                       onChange={(event) => {
                         const raw = Number(event.target.value);
                         const max = item.product.stockQuantity ?? Infinity;
-                        updateCartQuantity(item.product.id, Math.min(max, Math.max(1, raw)), item.selectedScent);
+                        updateCartQuantity(item.product.id, Math.min(max, Math.max(1, raw)), item.selectedScent, item.note);
                       }}
                       className="h-10 w-24 rounded-xl border border-border bg-white px-3 font-bold text-foreground text-center focus:border-[#C9184A] focus:outline-none"
                     />

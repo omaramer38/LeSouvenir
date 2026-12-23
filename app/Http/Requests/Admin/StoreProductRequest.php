@@ -32,6 +32,8 @@ class StoreProductRequest extends FormRequest
             'is_featured' => ['nullable', 'boolean'],
             'is_box' => ['nullable', 'boolean'],
             'box_items_count' => ['nullable', 'integer', 'min:2', 'max:50', 'required_if:is_box,true'],
+            'allow_customer_notes' => ['nullable', 'boolean'],
+            'customer_notes_placeholder' => ['nullable', 'string', 'max:255'],
             'stock_quantity' => ['nullable', 'integer', 'min:0'],
             'burn_time' => ['nullable', 'string', 'max:80'],
             'ingredients' => ['nullable', 'string'],

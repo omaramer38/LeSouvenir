@@ -43,6 +43,8 @@ export interface ApiProduct {
   is_featured: boolean;
   is_box?: boolean;
   box_items_count?: number | null;
+  allow_customer_notes?: boolean;
+  customer_notes_placeholder?: string | null;
   stock_quantity: number | null;
   views_count?: number;
   burn_time: string | null;
@@ -103,6 +105,7 @@ export interface ApiOrderItem {
   product_id: number | null;
   product_name: string;
   scent_name: string | null;
+  customer_note?: string | null;
   unit_price: string;
   quantity: number;
   line_total: string;
@@ -326,7 +329,7 @@ export function apiAdminAnalyticsReport(days: 7 | 30 | 90 | 365 = 30, refresh = 
 // ── Checkout ──────────────────────────────────────────────────────────────
 
 export interface CheckoutPayload {
-  items: { product_id: number; quantity: number; scent_name?: string }[];
+  items: { product_id: number; quantity: number; scent_name?: string; customer_note?: string }[];
   customer: {
     name: string;
     email?: string;
@@ -396,6 +399,8 @@ export interface AdminProductPayload {
   is_featured?: boolean;
   is_box?: boolean;
   box_items_count?: number | null;
+  allow_customer_notes?: boolean;
+  customer_notes_placeholder?: string | null;
   stock_quantity?: number | null;
   burn_time?: string | null;
   ingredients?: string | null;

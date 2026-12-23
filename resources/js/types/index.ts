@@ -44,6 +44,8 @@ export interface Product {
   featured?: boolean;
   isBox?: boolean;
   boxItemsCount?: number | null;
+  allowCustomerNotes?: boolean;
+  customerNotesPlaceholder?: string;
 }
 
 export type FAQIcon = "flame" | "sparkles" | "help";
@@ -86,6 +88,7 @@ export interface Collection {
 export interface CartItem {
   product: Product;
   selectedScent?: string;
+  note?: string;
   quantity: number;
 }
 
@@ -126,6 +129,7 @@ export interface OrderItemDetail {
   productId: number;
   productName: string;
   selectedScent?: string;
+  customerNote?: string;
   quantity: number;
   unitPrice: number;
   image?: string;

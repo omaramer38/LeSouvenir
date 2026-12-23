@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Heart, Minus, Plus, ShoppingBag, Star } from "lucide-react";
+import { AlertCircle, CheckCircle2, Heart, MessageSquareText, Minus, PackageCheck, Plus, ShoppingBag, Star } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { motion, AnimatePresence } from "motion/react";
 import { useStore } from "../context/StoreContext";
@@ -18,7 +18,7 @@ export function ProductDetails() {
 
   const [selectedScent, setSelectedScent] = useState<string | null>(null);
   const [boxCounts, setBoxCounts] = useState<Record<string, number>>({});
-  const [boxNote, setBoxNote] = useState("");
+  const [itemNote, setItemNote] = useState("");
   const [quantity, setQuantity] = useState<number>(1);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [successToast, setSuccessToast] = useState<string | null>(null);
@@ -28,8 +28,10 @@ export function ProductDetails() {
     setActiveImage(0);
     setSelectedScent(null);
     setBoxCounts({});
-    setBoxNote("");
+    setItemNote("");
     setQuantity(1);
+    setValidationError(null);
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [slug]);
 
   useEffect(() => {
@@ -78,6 +80,7 @@ export function ProductDetails() {
   };
 
   const handleAddToCart = () => {
+    const cleanNote = itemNote.trim() || undefined;
     if (isBoxProduct) {
       if (boxTotalSelected !== boxTargetCount) {
         const remaining = boxTargetCount - boxTotalSelected;
@@ -91,9 +94,7 @@ export function ProductDetails() {
           return count > 1 ? `${s.name} ×${count}` : s.name;
         })
         .join(", ");
-      const noteText = boxNote.trim();
-      const combined = noteText ? `${summary} | Note: ${noteText}` : summary;
-      addToCart(product, combined.slice(0, 500), quantity);
+      addToCart(product, summary.slice(0, 500), quantity, cleanNote);
       setSuccessToast(`Added "${product.name}" (${summary}) to your cart ✨`);
       setTimeout(() => setSuccessToast(null), 4000);
       return;
@@ -104,7 +105,7 @@ export function ProductDetails() {
       return;
     }
 
-    addToCart(product, selectedScent || undefined, quantity);
+    addToCart(product, selectedScent || undefined, quantity, cleanNote);
     const toastMsg = selectedScent
       ? `Added "${product.name} — ${selectedScent}" to your cart ✨`
       : `Added "${product.name}" to your cart ✨`;
@@ -180,6 +181,30 @@ export function ProductDetails() {
               <span>({product.reviews} reviews)</span>
             </div>
             <p className="mt-4 font-display text-3xl font-bold text-[#C9184A]">{formatCurrency(product.price)}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {!product.inStock || product.stockQuantity === 0 ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-bold text-[#A43A3A]">
+                  <PackageCheck size={13} /> Out of Stock
+                </span>
+              ) : product.stockQuantity !== null && product.stockQuantity !== undefined ? (
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${
+                    product.stockQuantity <= 5
+                      ? "border-amber-200 bg-amber-50 text-amber-800"
+                      : "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  }`}
+                >
+                  <PackageCheck size={13} />
+                  {product.stockQuantity <= 5
+                    ? `Only ${product.stockQuantity} left in stock`
+                    : `${product.stockQuantity} in stock`}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">
+                  <PackageCheck size={13} /> In Stock
+                </span>
+              )}
+            </div>
           </div>
 
           <p className="leading-8 text-foreground/75">{product.description}</p>
@@ -268,19 +293,6 @@ export function ProductDetails() {
                     })}
                   </div>
 
-                  <div className="pt-1">
-                    <label className="mb-1 block text-xs font-semibold text-foreground/75">
-                      Box Notes (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={180}
-                      value={boxNote}
-                      onChange={(e) => setBoxNote(e.target.value)}
-                      placeholder="e.g. Color preference, gift card message, or special request..."
-                      className="h-10 w-full rounded-lg border border-border bg-white px-3 text-xs text-foreground outline-none transition focus:border-[#C9184A]"
-                    />
-                  </div>
                 </div>
               ) : (
                 <ExpandableScentList
@@ -306,6 +318,34 @@ export function ProductDetails() {
                   </motion.div>
                 )}
               </AnimatePresence>
+            </div>
+          )}
+
+          {/* Per-Product Customer Notes */}
+          {product.allowCustomerNotes !== false && (
+            <div className="rounded-2xl border border-border bg-[#FFF8F5] p-4">
+              <label
+                htmlFor="product-customer-note"
+                className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.14em] text-[#C9184A]"
+              >
+                <MessageSquareText size={14} /> Custom Note (Optional)
+              </label>
+              <textarea
+                id="product-customer-note"
+                rows={2}
+                maxLength={500}
+                value={itemNote}
+                onChange={(e) => setItemNote(e.target.value)}
+                placeholder={
+                  product.customerNotesPlaceholder ||
+                  "Write your preferred shape, color, scent, or gift message..."
+                }
+                className="w-full resize-none rounded-xl border border-border bg-white px-3.5 py-2.5 text-sm text-foreground outline-none transition placeholder:text-foreground/40 focus:border-[#C9184A] focus:ring-2 focus:ring-[#C9184A]/15"
+              />
+              <div className="mt-1 flex items-center justify-between text-[11px] text-foreground/50">
+                <span>This note will appear in your cart, checkout &amp; order details.</span>
+                <span>{itemNote.length}/500</span>
+              </div>
             </div>
           )}
 

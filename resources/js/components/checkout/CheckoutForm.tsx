@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { User, MapPin, CreditCard, ShoppingBag, CheckCircle2, ShieldCheck, ArrowRight, Tag, ImagePlus, X, Upload } from "lucide-react";
+import { User, MapPin, CreditCard, ShoppingBag, CheckCircle2, ShieldCheck, ArrowRight, Tag, ImagePlus, X, Upload, MessageSquareText } from "lucide-react";
 import { Link } from "react-router";
 import { useStore } from "../../context/StoreContext";
 import { apiValidateCoupon } from "../../api/endpoints";
@@ -221,6 +221,7 @@ export function CheckoutForm() {
           productId: item.product.id,
           productName: item.product.name,
           selectedScent: item.selectedScent,
+          customerNote: item.note,
           quantity: item.quantity,
           unitPrice: item.product.price,
           image: item.product.image,
@@ -280,6 +281,12 @@ export function CheckoutForm() {
                     <p className="font-bold text-foreground">{item.product.name}</p>
                     {item.selectedScent && (
                       <p className="text-xs font-semibold text-[#C9184A]">Scent: {item.selectedScent}</p>
+                    )}
+                    {item.note && (
+                      <p className="mt-1 flex items-start gap-1 text-xs text-foreground/80">
+                        <MessageSquareText size={12} className="mt-0.5 shrink-0 text-[#C9184A]" />
+                        <span className="break-words">Note: {item.note}</span>
+                      </p>
                     )}
                     <p className="text-xs text-foreground/60">Qty: {item.quantity}</p>
                   </div>
@@ -510,6 +517,12 @@ export function CheckoutForm() {
                         <h4 className="font-bold text-foreground truncate">{item.product.name}</h4>
                         {item.selectedScent && (
                           <p className="text-xs font-semibold text-[#C9184A]">Scent: {item.selectedScent}</p>
+                        )}
+                        {item.note && (
+                          <p className="mt-0.5 flex items-start gap-1 rounded bg-[#FFF8F5] px-1.5 py-0.5 text-[11px] text-foreground/80 border border-border/70">
+                            <MessageSquareText size={11} className="mt-0.5 shrink-0 text-[#C9184A]" />
+                            <span className="break-words">{item.note}</span>
+                          </p>
                         )}
                         <p className="text-xs text-foreground/60">Qty: {item.quantity}</p>
                         <p className="text-xs font-semibold text-[#C9184A] mt-0.5">
