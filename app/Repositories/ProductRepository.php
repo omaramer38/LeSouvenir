@@ -86,6 +86,11 @@ class ProductRepository implements ProductRepositoryInterface
 
     public function paginateAdmin(array $filters, int $perPage = 20): LengthAwarePaginator
     {
+        $categoryId = $filters['category_id'] ?? $filters['categoryId'] ?? null;
+        $collectionId = $filters['collection_id'] ?? $filters['collectionId'] ?? null;
+        $stock = $filters['stock'] ?? null;
+        $sort = $filters['sort'] ?? 'newest';
+
         return Product::query()
             ->with(['category', 'scents', 'collections', 'images'])
             ->when(! empty($filters['search']), function ($query) use ($filters) {
@@ -96,8 +101,36 @@ class ProductRepository implements ProductRepositoryInterface
                         ->orWhereHas('category', fn ($c) => $c->where('name', 'like', $term));
                 });
             })
-            ->when(! empty($filters['categoryId']), fn ($query) => $query->where('category_id', $filters['categoryId']))
-            ->orderBy('created_at', 'desc')
+            ->when(! empty($categoryId), fn ($query) => $query->where('category_id', $categoryId))
+            ->when(! empty($collectionId), function ($query) use ($collectionId) {
+                $query->whereHas('collections', fn ($c) => $c->where('collections.id', $collectionId));
+            })
+            ->when($stock, function ($query, $stock) {
+                match ($stock) {
+                    'in_stock' => $query->where(fn ($q) => $q->whereNull('stock_quantity')->orWhere('stock_quantity', '>', 0)),
+                    'low_stock' => $query->whereNotNull('stock_quantity')->whereBetween('stock_quantity', [1, 5]),
+                    'out_of_stock' => $query->where('stock_quantity', 0),
+                    'unlimited' => $query->whereNull('stock_quantity'),
+                    default => null,
+                };
+            })
+            ->when(array_key_exists('discounted', $filters) && $filters['discounted'] !== null, function ($query) use ($filters) {
+                if ((bool) $filters['discounted']) {
+                    $query->whereNotNull('discount_percent')->where('discount_percent', '>', 0);
+                } else {
+                    $query->where(fn ($q) => $q->whereNull('discount_percent')->orWhere('discount_percent', '<=', 0));
+                }
+            })
+            ->when(true, function ($query) use ($sort) {
+                match ($sort) {
+                    'name_asc' => $query->orderBy('name'),
+                    'price_asc' => $query->orderBy('price'),
+                    'price_desc' => $query->orderByDesc('price'),
+                    'views_desc' => $query->orderByDesc('views_count'),
+                    'stock_asc' => $query->orderByRaw('stock_quantity IS NULL ASC, stock_quantity ASC'),
+                    default => $query->orderByDesc('created_at'),
+                };
+            })
             ->paginate($perPage);
     }
 

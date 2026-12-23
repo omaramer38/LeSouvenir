@@ -109,10 +109,6 @@ class ProductService
                 }
             }
 
-            if ($scentIds !== null || $collectionIds !== null) {
-                $this->syncScopes($product, $scentIds ?? [], $collectionIds ?? [], $scentIds !== null, $collectionIds !== null);
-            }
-
             $this->audit->record('product.updated', 'product', $product->id, $before, $this->auditable($product), null, 'admin');
 
             return $product->fresh(['category', 'scents', 'collections', 'images']);

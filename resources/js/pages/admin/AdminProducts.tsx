@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BadgePercent, Edit2, Eye, Plus, Trash2, X } from "lucide-react";
+import { BadgePercent, ChevronLeft, ChevronRight, Edit2, Eye, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { AdminHeader } from "../../components/admin/AdminHeader";
 import { AdminModal } from "../../components/admin/AdminModal";
 import { AdminSearch } from "../../components/admin/AdminSearch";
@@ -13,8 +13,16 @@ import type { Product } from "../../types";
 import { formatCurrency } from "../../utils/format";
 
 export function AdminProducts() {
-  const { products, deleteProduct, updateProductStock, applyProductDiscount, removeProductDiscount } = useStore();
+  const { products, collections, categoryCards, deleteProduct, updateProductStock, applyProductDiscount, removeProductDiscount } = useStore();
   const [query, setQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [collectionFilter, setCollectionFilter] = useState("all");
+  const [stockFilter, setStockFilter] = useState<"all" | "in_stock" | "low_stock" | "out_of_stock" | "unlimited">("all");
+  const [discountFilter, setDiscountFilter] = useState<"all" | "discounted" | "regular">("all");
+  const [sortBy, setSortBy] = useState<"newest" | "name_asc" | "price_asc" | "price_desc" | "views_desc" | "stock_asc">("newest");
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(10);
+
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [presetCollection, setPresetCollection] = useState<string | undefined>();
@@ -27,24 +35,118 @@ export function AdminProducts() {
   const [discountError, setDiscountError] = useState("");
   const selectAllRef = useRef<HTMLInputElement>(null);
 
+  const categoryOptions = useMemo(() => {
+    const names = new Set<string>([
+      ...categoryCards.filter((card) => !card.archived).map((card) => card.name),
+      ...products.map((product) => product.category).filter(Boolean),
+    ]);
+    return [...names];
+  }, [categoryCards, products]);
+
+  const collectionOptions = useMemo(() => {
+    const names = new Set<string>([
+      ...collections.map((c) => c.name),
+      ...products.flatMap((p) => p.collections),
+    ]);
+    return [...names];
+  }, [collections, products]);
+
+  const hasActiveFilters =
+    query.trim() !== "" ||
+    categoryFilter !== "all" ||
+    collectionFilter !== "all" ||
+    stockFilter !== "all" ||
+    discountFilter !== "all" ||
+    sortBy !== "newest";
+
+  const resetFilters = () => {
+    setQuery("");
+    setCategoryFilter("all");
+    setCollectionFilter("all");
+    setStockFilter("all");
+    setDiscountFilter("all");
+    setSortBy("newest");
+    setPage(1);
+  };
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return products;
-    return products.filter((product) =>
-      [product.name, product.category, product.subtitle, product.collections.join(" ")].some((field) =>
-        field.toLowerCase().includes(q),
-      ),
-    );
-  }, [products, query]);
+    const list = products.filter((product) => {
+      if (q) {
+        const match = [product.name, product.category, product.subtitle, product.collections.join(" ")].some((field) =>
+          field.toLowerCase().includes(q),
+        );
+        if (!match) return false;
+      }
+      if (categoryFilter !== "all" && product.category !== categoryFilter) {
+        return false;
+      }
+      if (collectionFilter === "none" && product.collections.length > 0) {
+        return false;
+      }
+      if (collectionFilter !== "all" && collectionFilter !== "none" && !product.collections.includes(collectionFilter)) {
+        return false;
+      }
+      if (stockFilter !== "all") {
+        const qty = product.stockQuantity;
+        if (stockFilter === "out_of_stock" && !(!product.inStock || qty === 0)) return false;
+        if (stockFilter === "in_stock" && (!product.inStock || qty === 0)) return false;
+        if (stockFilter === "low_stock" && !(qty !== null && qty !== undefined && qty >= 1 && qty <= 5)) return false;
+        if (stockFilter === "unlimited" && qty !== null && qty !== undefined) return false;
+      }
+      if (discountFilter === "discounted" && !(product.discountPercent && product.discountPercent > 0)) {
+        return false;
+      }
+      if (discountFilter === "regular" && product.discountPercent && product.discountPercent > 0) {
+        return false;
+      }
+      return true;
+    });
+
+    if (sortBy === "newest") return list;
+
+    return [...list].sort((a, b) => {
+      switch (sortBy) {
+        case "name_asc":
+          return a.name.localeCompare(b.name);
+        case "price_asc":
+          return a.price - b.price;
+        case "price_desc":
+          return b.price - a.price;
+        case "views_desc":
+          return (b.viewsCount ?? 0) - (a.viewsCount ?? 0);
+        case "stock_asc": {
+          const aq = a.stockQuantity ?? Number.POSITIVE_INFINITY;
+          const bq = b.stockQuantity ?? Number.POSITIVE_INFINITY;
+          return aq - bq;
+        }
+        default:
+          return 0;
+      }
+    });
+  }, [products, query, categoryFilter, collectionFilter, stockFilter, discountFilter, sortBy]);
+
+  // Reset to page 1 when filters or page size change
+  useEffect(() => {
+    setPage(1);
+  }, [query, categoryFilter, collectionFilter, stockFilter, discountFilter, sortBy, perPage]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+  const safePage = Math.min(page, totalPages);
+  const startIndex = (safePage - 1) * perPage;
+  const paginated = useMemo(
+    () => filtered.slice(startIndex, startIndex + perPage),
+    [filtered, startIndex, perPage],
+  );
 
   // Prune selection when products are deleted
   useEffect(() => {
     setSelected((current) => current.filter((id) => products.some((product) => product.id === id)));
   }, [products]);
 
-  const filteredIds = useMemo(() => filtered.map((product) => product.id), [filtered]);
-  const allSelected = filteredIds.length > 0 && filteredIds.every((id) => selected.includes(id));
-  const someSelected = filteredIds.some((id) => selected.includes(id));
+  const visibleIds = useMemo(() => paginated.map((product) => product.id), [paginated]);
+  const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selected.includes(id));
+  const someSelected = visibleIds.some((id) => selected.includes(id));
   const selectedProducts = useMemo(
     () => products.filter((product) => selected.includes(product.id)),
     [products, selected],
@@ -57,9 +159,9 @@ export function AdminProducts() {
 
   const toggleAll = () => {
     if (allSelected) {
-      setSelected((current) => current.filter((id) => !filteredIds.includes(id)));
+      setSelected((current) => current.filter((id) => !visibleIds.includes(id)));
     } else {
-      setSelected((current) => Array.from(new Set([...current, ...filteredIds])));
+      setSelected((current) => Array.from(new Set([...current, ...visibleIds])));
     }
   };
 
@@ -131,8 +233,95 @@ export function AdminProducts() {
         </Button>
       </div>
 
-      <div className="mb-5">
-        <AdminSearch value={query} onChange={setQuery} placeholder="Search products..." />
+      <div className="mb-4 grid gap-3 rounded-xl border border-border bg-white p-4 shadow-xs">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-[220px] flex-1">
+            <AdminSearch value={query} onChange={setQuery} placeholder="Search products..." />
+          </div>
+          <span className="text-xs font-bold text-foreground/60">
+            {filtered.length === 0
+              ? "0 products"
+              : `Showing ${startIndex + 1}–${Math.min(startIndex + perPage, filtered.length)} of ${filtered.length}`}
+          </span>
+        </div>
+
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            aria-label="Filter by category"
+            className="h-10 rounded-lg border border-border bg-[#FFF8F5]/60 px-3 text-xs font-semibold text-foreground outline-none transition focus:border-[#C9184A]"
+          >
+            <option value="all">All Categories</option>
+            {categoryOptions.map((cat) => (
+              <option key={cat} value={cat}>{cat}</option>
+            ))}
+          </select>
+
+          <select
+            value={collectionFilter}
+            onChange={(e) => setCollectionFilter(e.target.value)}
+            aria-label="Filter by collection"
+            className="h-10 rounded-lg border border-border bg-[#FFF8F5]/60 px-3 text-xs font-semibold text-foreground outline-none transition focus:border-[#C9184A]"
+          >
+            <option value="all">All Collections</option>
+            <option value="none">No Collection</option>
+            {collectionOptions.map((col) => (
+              <option key={col} value={col}>{col}</option>
+            ))}
+          </select>
+
+          <select
+            value={stockFilter}
+            onChange={(e) => setStockFilter(e.target.value as typeof stockFilter)}
+            aria-label="Filter by stock status"
+            className="h-10 rounded-lg border border-border bg-[#FFF8F5]/60 px-3 text-xs font-semibold text-foreground outline-none transition focus:border-[#C9184A]"
+          >
+            <option value="all">All Stock</option>
+            <option value="in_stock">In Stock</option>
+            <option value="low_stock">Low Stock (1–5)</option>
+            <option value="out_of_stock">Out of Stock</option>
+            <option value="unlimited">Unlimited (∞)</option>
+          </select>
+
+          <select
+            value={discountFilter}
+            onChange={(e) => setDiscountFilter(e.target.value as typeof discountFilter)}
+            aria-label="Filter by discount"
+            className="h-10 rounded-lg border border-border bg-[#FFF8F5]/60 px-3 text-xs font-semibold text-foreground outline-none transition focus:border-[#C9184A]"
+          >
+            <option value="all">All Prices</option>
+            <option value="discounted">Discounted Only</option>
+            <option value="regular">No Discount</option>
+          </select>
+
+          <div className="flex gap-2">
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+              aria-label="Sort products"
+              className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-[#FFF8F5]/60 px-3 text-xs font-semibold text-foreground outline-none transition focus:border-[#C9184A]"
+            >
+              <option value="newest">Newest</option>
+              <option value="name_asc">Name (A–Z)</option>
+              <option value="price_asc">Price: Low → High</option>
+              <option value="price_desc">Price: High → Low</option>
+              <option value="views_desc">Most Viewed</option>
+              <option value="stock_asc">Stock: Low → High</option>
+            </select>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                title="Reset filters"
+                aria-label="Reset filters"
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-border bg-white text-foreground/65 transition hover:border-[#C9184A]/40 hover:bg-[#FFF0EC] hover:text-[#C9184A]"
+              >
+                <RotateCcw size={15} />
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Bulk selection toolbar */}
@@ -179,9 +368,9 @@ export function AdminProducts() {
           <AdminTh className="text-right">Actions</AdminTh>
         </AdminTHead>
         <tbody className="divide-y divide-border">
-          {filtered.map((product) => (
+          {paginated.map((product) => (
             <tr key={product.id} className={`transition hover:bg-[#FFF8F5]/60 ${selected.includes(product.id) ? "bg-[#FFF0EC]/50" : ""}`}>
-              <AdminTd>
+              <AdminTd className="py-2.5">
                 <input
                   type="checkbox"
                   checked={selected.includes(product.id)}
@@ -190,17 +379,23 @@ export function AdminProducts() {
                   aria-label={`Select ${product.name}`}
                 />
               </AdminTd>
-              <AdminTd>
-                <img src={product.images?.[0] ?? product.image} alt={product.name} className="h-14 w-14 rounded-lg object-cover" />
+              <AdminTd className="py-2.5">
+                <img
+                  src={product.images?.[0] ?? product.image}
+                  alt={product.name}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-11 w-11 rounded-lg object-cover"
+                />
               </AdminTd>
-              <AdminTd>
-                <p className="font-bold text-foreground">{product.name}</p>
+              <AdminTd className="py-2.5">
+                <p className="font-bold text-foreground leading-tight">{product.name}</p>
                 <p className="text-xs text-foreground/55">{product.subtitle}</p>
               </AdminTd>
-              <AdminTd className="text-foreground/65">{product.collections.join(", ") || "—"}</AdminTd>
-              <AdminTd>{product.category}</AdminTd>
-              <AdminTd>
-                <div className="flex flex-wrap items-center gap-1.5">
+              <AdminTd className="py-2.5 text-xs text-foreground/65">{product.collections.join(", ") || "—"}</AdminTd>
+              <AdminTd className="py-2.5 text-xs font-medium">{product.category}</AdminTd>
+              <AdminTd className="py-2.5 whitespace-nowrap">
+                <div className="flex items-center gap-1.5">
                   <span className="font-bold">{formatCurrency(product.price)}</span>
                   {product.discountPercent !== undefined && (
                     <>
@@ -216,22 +411,22 @@ export function AdminProducts() {
                   )}
                 </div>
               </AdminTd>
-              <AdminTd>
+              <AdminTd className="py-2.5">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground/75">
                   <Eye size={14} className="text-[#C9184A]" />
                   {product.viewsCount ?? 0}
                 </span>
               </AdminTd>
-              <AdminTd>
-                <div className="flex flex-col gap-1.5">
+              <AdminTd className="py-2.5">
+                <div className="flex items-center gap-2">
                   {product.inStock ? (
-                    <Badge tone="emerald">
+                    <Badge tone={product.stockQuantity !== null && product.stockQuantity !== undefined && product.stockQuantity <= 5 ? "gold" : "emerald"}>
                       {product.stockQuantity !== null && product.stockQuantity !== undefined
-                        ? `In Stock (${product.stockQuantity})`
+                        ? `Stock: ${product.stockQuantity}`
                         : "In Stock"}
                     </Badge>
                   ) : (
-                    <Badge tone="neutral">Out of Stock</Badge>
+                    <Badge tone="neutral">Out</Badge>
                   )}
                   <input
                     type="number"
@@ -247,16 +442,16 @@ export function AdminProducts() {
                         void updateProductStock(product.id, next);
                       }
                     }}
-                    className="h-8 w-20 rounded-md border border-border bg-white px-2 text-xs font-semibold text-foreground outline-none focus:border-[#C9184A]"
+                    className="h-8 w-16 rounded-md border border-border bg-white px-2 text-center text-xs font-semibold text-foreground outline-none focus:border-[#C9184A]"
                   />
                 </div>
               </AdminTd>
-              <AdminTd>
-                <div className="flex justify-end gap-2">
+              <AdminTd className="py-2.5">
+                <div className="flex justify-end gap-1.5">
                   <button
                     type="button"
                     onClick={() => openDiscountModal([product.id])}
-                    className={`grid h-9 w-9 place-items-center rounded-lg border transition active:scale-90 ${
+                    className={`grid h-8 w-8 place-items-center rounded-lg border transition active:scale-90 ${
                       product.discountPercent !== undefined
                         ? "border-[#C9184A]/30 bg-[#FFF0EC] text-[#C9184A]"
                         : "border-border bg-white text-foreground/65 hover:border-[#C9184A]/40 hover:bg-[#FFF0EC] hover:text-[#C9184A]"
@@ -264,23 +459,23 @@ export function AdminProducts() {
                     title={product.discountPercent !== undefined ? `Update discount (−${product.discountPercent}%)` : "Add discount"}
                     aria-label={`Set discount for ${product.name}`}
                   >
-                    <BadgePercent size={15} />
+                    <BadgePercent size={14} />
                   </button>
                   <button
                     type="button"
                     onClick={() => openEdit(product)}
-                    className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-white text-foreground/65 transition hover:border-[#C9184A]/40 hover:bg-[#FFF0EC] hover:text-[#C9184A] active:scale-90"
+                    className="grid h-8 w-8 place-items-center rounded-lg border border-border bg-white text-foreground/65 transition hover:border-[#C9184A]/40 hover:bg-[#FFF0EC] hover:text-[#C9184A] active:scale-90"
                     aria-label={`Edit ${product.name}`}
                   >
-                    <Edit2 size={15} />
+                    <Edit2 size={14} />
                   </button>
                   <button
                     type="button"
                     onClick={() => setDeleteTarget(product)}
-                    className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-white text-foreground/65 transition hover:border-red-200 hover:bg-red-50 hover:text-[#A43A3A] active:scale-90"
+                    className="grid h-8 w-8 place-items-center rounded-lg border border-border bg-white text-foreground/65 transition hover:border-red-200 hover:bg-red-50 hover:text-[#A43A3A] active:scale-90"
                     aria-label={`Delete ${product.name}`}
                   >
-                    <Trash2 size={15} />
+                    <Trash2 size={14} />
                   </button>
                 </div>
               </AdminTd>
@@ -288,13 +483,72 @@ export function AdminProducts() {
           ))}
           {filtered.length === 0 && (
             <tr>
-              <AdminTd colSpan={8} className="py-12 text-center text-foreground/50">
-                No products match your search.
+              <AdminTd colSpan={9} className="py-12 text-center text-foreground/50">
+                No products match your filters.
               </AdminTd>
             </tr>
           )}
         </tbody>
       </AdminTable>
+
+      {/* Pagination Bar */}
+      {filtered.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-white px-4 py-3 text-xs">
+          <div className="flex items-center gap-2 text-foreground/65">
+            <span>Rows per page:</span>
+            <select
+              value={perPage}
+              onChange={(e) => setPerPage(Number(e.target.value))}
+              aria-label="Rows per page"
+              className="h-8 rounded-md border border-border bg-[#FFF8F5]/60 px-2 font-bold text-foreground outline-none focus:border-[#C9184A]"
+            >
+              <option value={10}>10</option>
+              <option value={20}>20</option>
+              <option value={50}>50</option>
+            </select>
+            <span className="ml-2 font-semibold">
+              Page {safePage} of {totalPages}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-white px-2.5 font-semibold text-foreground/75 transition hover:border-[#C9184A]/40 hover:text-[#C9184A] disabled:opacity-40"
+            >
+              <ChevronLeft size={14} /> Prev
+            </button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1)
+              .filter((p) => p === 1 || p === totalPages || Math.abs(p - safePage) <= 1)
+              .map((p, idx, arr) => (
+                <span key={p} className="inline-flex items-center gap-1.5">
+                  {idx > 0 && arr[idx - 1] !== p - 1 && <span className="px-1 text-foreground/40">…</span>}
+                  <button
+                    type="button"
+                    onClick={() => setPage(p)}
+                    className={`grid h-8 min-w-8 place-items-center rounded-lg px-2 font-bold transition ${
+                      p === safePage
+                        ? "bg-[#C9184A] text-white shadow-xs"
+                        : "border border-border bg-white text-foreground/70 hover:border-[#C9184A]/40 hover:text-[#C9184A]"
+                    }`}
+                  >
+                    {p}
+                  </button>
+                </span>
+              ))}
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-white px-2.5 font-semibold text-foreground/75 transition hover:border-[#C9184A]/40 hover:text-[#C9184A] disabled:opacity-40"
+            >
+              Next <ChevronRight size={14} />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Discount modal */}
       <AdminModal

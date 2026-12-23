@@ -27,6 +27,10 @@ class AdminProductController extends Controller
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:150'],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'collection_id' => ['nullable', 'integer', 'exists:collections,id'],
+            'stock' => ['nullable', 'string', 'in:in_stock,low_stock,out_of_stock,unlimited'],
+            'discounted' => ['nullable', 'boolean'],
+            'sort' => ['nullable', 'string', 'in:newest,name_asc,price_asc,price_desc,views_desc,stock_asc'],
         ]);
 
         return ProductResource::collection(
