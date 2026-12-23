@@ -35,6 +35,7 @@ export function AdminSettings() {
   const [tab, setTab] = useState<Tab>("contact");
   const [saved, setSaved] = useState(false);
   const [resetInput, setResetInput] = useState("");
+  const [resetPassword, setResetPassword] = useState("");
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [resetResult, setResetResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -630,9 +631,16 @@ export function AdminSettings() {
                 value={resetInput}
                 onChange={(e) => setResetInput(e.target.value)}
               />
+              <Field
+                label="Admin Password *"
+                type="password"
+                placeholder="Enter your admin password"
+                value={resetPassword}
+                onChange={(e) => setResetPassword(e.target.value)}
+              />
               <Button
                 type="button"
-                disabled={resetInput.trim() !== "RESET" || resetting}
+                disabled={resetInput.trim() !== "RESET" || !resetPassword || resetting}
                 onClick={() => setResetConfirmOpen(true)}
                 className="bg-red-600 text-white hover:bg-red-700 disabled:opacity-45"
               >
@@ -664,8 +672,9 @@ export function AdminSettings() {
             setResetting(true);
             setResetResult(null);
             try {
-              const summary = await resetOperationalData();
+              const summary = await resetOperationalData(resetPassword);
               setResetInput("");
+              setResetPassword("");
               setResetResult({
                 ok: true,
                 text: `Reset complete: removed ${summary.deleted_orders} order(s), ${summary.deleted_customers} customer(s), ${summary.deleted_visits} visit record(s), and ${summary.deleted_proof_files} proof file(s). Catalog, images, notes, and categories were preserved.`,

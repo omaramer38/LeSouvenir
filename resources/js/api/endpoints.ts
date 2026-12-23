@@ -223,10 +223,38 @@ export function apiAdminLogout() {
   return api.post<{ message: string }>("/admin/logout");
 }
 
+/**
+ * جلب كل الصفحات من endpoint يدعم pagination ({ data, meta.last_page }).
+ * إذا كانت البيانات صفحة واحدة (الأكثر شيوعًا) يرسل طلبًا واحدًا فقط.
+ */
+async function fetchAllPages<T>(baseUrlWithPerPage: string, maxPages = 20): Promise<ApiPagination<T>> {
+  const first = await api.get<ApiPagination<T>>(baseUrlWithPerPage);
+  const lastPage = Math.min(first.meta?.last_page ?? 1, maxPages);
+  if (lastPage <= 1) return first;
+
+  const sep = baseUrlWithPerPage.includes("?") ? "&" : "?";
+  const rest = await Promise.all(
+    Array.from({ length: lastPage - 1 }, (_, idx) =>
+      api.get<ApiPagination<T>>(`${baseUrlWithPerPage}${sep}page=${idx + 2}`),
+    ),
+  );
+
+  const allData = [...first.data, ...rest.flatMap((page) => page.data)];
+  return {
+    data: allData,
+    meta: {
+      current_page: 1,
+      last_page: 1,
+      per_page: first.meta?.per_page ?? 100,
+      total: first.meta?.total ?? allData.length,
+    },
+  };
+}
+
 // ── Public catalog ────────────────────────────────────────────────────────
 
 export function apiPublicProducts(params = "") {
-  return api.get<ApiPagination<ApiProduct>>(`/products?per_page=100${params}`);
+  return fetchAllPages<ApiProduct>(`/products?per_page=100${params}`);
 }
 
 export function apiPublicFeatured() {
@@ -412,7 +440,7 @@ export interface AdminProductPayload {
 }
 
 export function apiAdminProducts(params = "") {
-  return api.get<ApiPagination<ApiProduct>>(`/admin/products?per_page=100${params}`);
+  return fetchAllPages<ApiProduct>(`/admin/products?per_page=100${params}`);
 }
 
 export function apiAdminCreateProduct(payload: AdminProductPayload) {
@@ -446,7 +474,7 @@ export function apiAdminRemoveDiscount(productIds: number[]) {
 }
 
 export function apiAdminOrders(params = "") {
-  return api.get<ApiPagination<ApiOrder>>(`/admin/orders?per_page=100${params}`);
+  return fetchAllPages<ApiOrder>(`/admin/orders?per_page=100${params}`);
 }
 
 export function apiAdminUpdateOrderStatus(orderId: number, status: string) {
@@ -473,7 +501,7 @@ export function apiAdminCleanupPaymentProofs(olderThanDays: number) {
 }
 
 export function apiAdminCustomers(params = "") {
-  return api.get<ApiPagination<ApiUser>>(`/admin/customers?per_page=100${params}`);
+  return fetchAllPages<ApiUser>(`/admin/customers?per_page=100${params}`);
 }
 
 export function apiAdminSendOfferEmail(payload: {
@@ -571,7 +599,7 @@ export function apiAdminMoveFaq(faqId: number, direction: "up" | "down") {
 }
 
 export function apiAdminReviews() {
-  return api.get<ApiPagination<ApiReview>>("/admin/reviews?per_page=100");
+  return fetchAllPages<ApiReview>("/admin/reviews?per_page=100");
 }
 
 export function apiAdminModerateReview(reviewId: number, status: "pending" | "approved" | "hidden") {
@@ -633,7 +661,7 @@ export function apiAdminToggleNoteArchive(noteId: number) {
   return api.post<{ data: ApiNote }>(`/admin/notes/${noteId}/toggle-archive`);
 }
 
-export function apiAdminResetOperationalData() {
+export function apiAdminResetOperationalData(password: string) {
   return api.post<{
     message: string;
     summary: {
@@ -643,7 +671,7 @@ export function apiAdminResetOperationalData() {
       deleted_visits: number;
       deleted_proof_files: number;
     };
-  }>("/admin/system/reset-operational-data", { confirm: "RESET" });
+  }>("/admin/system/reset-operational-data", { confirm: "RESET", password });
 }
 
 export function apiAdminSettings() {

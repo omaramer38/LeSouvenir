@@ -45,6 +45,8 @@ export function Auth({ mode }: { mode: "login" | "register" }) {
         }
       }
       navigate("/profile");
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : "Something went wrong. Please try again.");
     } finally {
       setSubmitting(false);
     }

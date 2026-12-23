@@ -244,7 +244,7 @@ interface StoreContextValue {
 
   // Settings & System
   updateSettings: (patch: Partial<StoreSettings>) => Promise<void>;
-  resetOperationalData: () => Promise<{
+  resetOperationalData: (password: string) => Promise<{
     deleted_orders: number;
     deleted_payments: number;
     deleted_customers: number;
@@ -692,32 +692,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const loginCustomer = useCallback(
     async (email: string, password: string) => {
-      try {
-        const res = await apiLogin({ email: email.trim(), password });
-        applyAuthResult(res.token, res.user);
-        setAuthModalOpen(false);
-        return true;
-      } catch {
-        return false;
-      }
+      const res = await apiLogin({ email: email.trim(), password });
+      applyAuthResult(res.token, res.user);
+      setAuthModalOpen(false);
+      return true;
     },
     [applyAuthResult],
   );
 
   const registerCustomer = useCallback(
     async (details: { email: string; firstName: string; lastName: string; password?: string }) => {
-      try {
-        const res = await apiRegister({
-          name: `${details.firstName.trim()} ${details.lastName.trim()}`.trim(),
-          email: details.email.trim(),
-          password: details.password ?? "",
-        });
-        applyAuthResult(res.token, res.user);
-        setAuthModalOpen(false);
-        return true;
-      } catch {
-        return false;
-      }
+      const res = await apiRegister({
+        name: `${details.firstName.trim()} ${details.lastName.trim()}`.trim(),
+        email: details.email.trim(),
+        password: details.password ?? "",
+      });
+      applyAuthResult(res.token, res.user);
+      setAuthModalOpen(false);
+      return true;
     },
     [applyAuthResult],
   );
@@ -736,18 +728,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const adminLogin = useCallback(async (email: string, password: string) => {
-    try {
-      const res = await apiAdminLogin({ email: email.trim(), password });
-      if (res.user.role !== "admin") {
-        setAdminToken(null);
-        return false;
-      }
-      setAdminToken(res.token);
-      setIsAdmin(true);
-      return true;
-    } catch {
+    const res = await apiAdminLogin({ email: email.trim(), password });
+    if (res.user.role !== "admin") {
+      setAdminToken(null);
       return false;
     }
+    setAdminToken(res.token);
+    setIsAdmin(true);
+    return true;
   }, []);
 
   const adminLogout = useCallback(() => {
@@ -760,8 +748,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setNotes([]);
   }, []);
 
-  const resetOperationalData = useCallback(async () => {
-    const res = await apiAdminResetOperationalData();
+  const resetOperationalData = useCallback(async (password: string) => {
+    const res = await apiAdminResetOperationalData(password);
     setOrders([]);
     setCustomers([]);
     setReviews([]);

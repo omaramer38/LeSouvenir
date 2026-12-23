@@ -180,7 +180,19 @@ export function ProductDetails() {
               <span className="font-bold text-foreground">{product.rating.toFixed(1)}</span>
               <span>({product.reviews} reviews)</span>
             </div>
-            <p className="mt-4 font-display text-3xl font-bold text-[#C9184A]">{formatCurrency(product.price)}</p>
+            <div className="mt-4 flex flex-wrap items-baseline gap-3">
+              <p className="font-display text-3xl font-bold text-[#C9184A]">{formatCurrency(product.price)}</p>
+              {product.originalPrice && product.originalPrice > product.price && (
+                <span className="text-lg font-normal text-foreground/40 line-through">
+                  {formatCurrency(product.originalPrice)}
+                </span>
+              )}
+              {product.discountPercent !== undefined && product.discountPercent > 0 && (
+                <span className="rounded-full bg-[#FFF0EC] px-2.5 py-0.5 text-xs font-bold text-[#C9184A] border border-[#C9184A]/20">
+                  −{product.discountPercent}% OFF
+                </span>
+              )}
+            </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {!product.inStock || product.stockQuantity === 0 ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-bold text-[#A43A3A]">

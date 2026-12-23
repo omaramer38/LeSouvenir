@@ -18,6 +18,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -36,9 +37,16 @@ class AdminSystemController extends Controller
 
     public function resetOperationalData(Request $request): JsonResponse
     {
-        $request->validate([
+        $data = $request->validate([
             'confirm' => ['required', 'string', 'in:RESET'],
+            'password' => ['required', 'string'],
         ]);
+
+        if (! Hash::check($data['password'], $request->user()->password_hash)) {
+            return response()->json([
+                'message' => 'Incorrect admin password. Reset aborted.',
+            ], 422);
+        }
 
         $summary = DB::transaction(function () use ($request) {
             $ordersCount = Order::count();

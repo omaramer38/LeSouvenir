@@ -10,15 +10,24 @@ export function AdminLogin() {
   const navigate = useNavigate();
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
     setError("");
-    if (await adminLogin(form.email, form.password)) {
-      navigate("/admin");
-      return;
+    setSubmitting(true);
+    try {
+      if (await adminLogin(form.email, form.password)) {
+        navigate("/admin");
+        return;
+      }
+      setError("Invalid admin credentials. Only an admin account can access the studio.");
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : "Unable to sign in right now. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
-    setError("Invalid admin credentials. Only an admin account can access the studio.");
   }
 
   return (
@@ -31,7 +40,9 @@ export function AdminLogin() {
         </div>
         <Field label="Email" type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
         <Field label="Password" type="password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} />
-        <Button type="submit">Enter dashboard</Button>
+        <Button type="submit" disabled={submitting}>
+          {submitting ? "Signing in..." : "Enter dashboard"}
+        </Button>
         {error && <p className="text-sm font-semibold text-[#8F2D30]">{error}</p>}
       </form>
     </section>

@@ -11,11 +11,13 @@ export function AuthModal() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   if (!authModalOpen) return null;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     setError("");
 
     if (!email.trim()) {
@@ -23,17 +25,24 @@ export function AuthModal() {
       return;
     }
 
-    let success = false;
-    if (authModalMode === "register") {
-      if (!firstName.trim() || !lastName.trim()) {
-        setError("Please enter your first and last name.");
-        return;
+    setSubmitting(true);
+    try {
+      let success = false;
+      if (authModalMode === "register") {
+        if (!firstName.trim() || !lastName.trim()) {
+          setError("Please enter your first and last name.");
+          return;
+        }
+        success = await registerCustomer({ email, firstName, lastName, password });
+        if (!success) setError("Unable to create your account. Check your details and try again.");
+      } else {
+        success = await loginCustomer(email, password);
+        if (!success) setError("Invalid email or password. Please try again.");
       }
-      success = await registerCustomer({ email, firstName, lastName, password });
-      if (!success) setError("Unable to create your account. Check your details and try again.");
-    } else {
-      success = await loginCustomer(email, password);
-      if (!success) setError("Invalid email or password. Please try again.");
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : "Something went wrong. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -105,9 +114,17 @@ export function AuthModal() {
             required
           />
 
-          <Button type="submit" className="mt-2 w-full justify-center">
-            <span>{authModalMode === "login" ? "Sign In" : "Create Account"}</span>
-            <ArrowRight size={16} />
+          <Button type="submit" disabled={submitting} className="mt-2 w-full justify-center">
+            <span>
+              {submitting
+                ? authModalMode === "login"
+                  ? "Signing In..."
+                  : "Creating Account..."
+                : authModalMode === "login"
+                  ? "Sign In"
+                  : "Create Account"}
+            </span>
+            {!submitting && <ArrowRight size={16} />}
           </Button>
 
           {/* Mode Switcher */}
@@ -117,7 +134,10 @@ export function AuthModal() {
                 Don't have an account yet?{" "}
                 <button
                   type="button"
-                  onClick={() => openAuthModal("register")}
+                  onClick={() => {
+                    setError("");
+                    openAuthModal("register");
+                  }}
                   className="font-bold text-[#C9184A] hover:underline"
                 >
                   Create one now
@@ -128,7 +148,10 @@ export function AuthModal() {
                 Already have an account?{" "}
                 <button
                   type="button"
-                  onClick={() => openAuthModal("login")}
+                  onClick={() => {
+                    setError("");
+                    openAuthModal("login");
+                  }}
                   className="font-bold text-[#C9184A] hover:underline"
                 >
                   Sign in
