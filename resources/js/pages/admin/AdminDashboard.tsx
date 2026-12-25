@@ -12,7 +12,7 @@ import { findArrivedOrderIds } from "../../utils/adminDashboardSync";
 import type { Order } from "../../types";
 
 export function AdminDashboard() {
-  const { orders, customers } = useStore();
+  const { orders, customers, adminDashboardReady } = useStore();
   const [analytics, setAnalytics] = useState<ApiAdminAnalytics | null>(null);
 
   useEffect(() => {
@@ -55,12 +55,12 @@ export function AdminDashboard() {
     <>
       <AdminHeader title="Dashboard" copy="A calm, clear view of your store — revenue, orders, and what needs your attention today." />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <MetricCard label="Total Revenue" value={formatCurrency(revenue)} icon={<Banknote size={20} />} />
-        <MetricCard label="Total Orders" value={String(orders.length)} icon={<ShoppingCart size={20} />} tone="sage" />
-        <MetricCard label="Total Customers" value={String(customers.length)} icon={<Users size={20} />} tone="gold" />
-        <MetricCard label="Pending Orders" value={String(pending)} icon={<Hourglass size={20} />} />
-        <MetricCard label="Processing Orders" value={String(preparing)} icon={<Clock size={20} />} tone="sage" />
-        <MetricCard label="Delivered Orders" value={String(delivered)} icon={<PackageCheck size={20} />} tone="gold" />
+        <MetricCard label="Total Revenue" value={adminDashboardReady ? formatCurrency(revenue) : "—"} icon={<Banknote size={20} />} />
+        <MetricCard label="Total Orders" value={adminDashboardReady ? String(orders.length) : "—"} icon={<ShoppingCart size={20} />} tone="sage" />
+        <MetricCard label="Total Customers" value={adminDashboardReady ? String(customers.length) : "—"} icon={<Users size={20} />} tone="gold" />
+        <MetricCard label="Pending Orders" value={adminDashboardReady ? String(pending) : "—"} icon={<Hourglass size={20} />} />
+        <MetricCard label="Processing Orders" value={adminDashboardReady ? String(preparing) : "—"} icon={<Clock size={20} />} tone="sage" />
+        <MetricCard label="Delivered Orders" value={adminDashboardReady ? String(delivered) : "—"} icon={<PackageCheck size={20} />} tone="gold" />
       </div>
 
       {/* Storefront Visitor Analytics (Lesouvenir only, bots excluded) */}
@@ -120,7 +120,11 @@ export function AdminDashboard() {
             View all <ArrowRight size={15} />
           </Link>
         </div>
-        {latestOrders.length === 0 ? (
+        {!adminDashboardReady ? (
+          <div className="rounded-lg border border-border bg-white p-10 text-center text-sm text-foreground/55">
+            Loading orders...
+          </div>
+        ) : latestOrders.length === 0 ? (
           <div className="rounded-lg border border-border bg-white p-10 text-center text-sm text-foreground/55">
             No orders yet — they will appear here as customers check out.
           </div>

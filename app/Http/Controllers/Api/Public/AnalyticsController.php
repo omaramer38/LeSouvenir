@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\SiteVisit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -54,6 +55,12 @@ class AnalyticsController extends Controller
     public function recordProductView(Request $request, string $slug): JsonResponse
     {
         if ($this->isBot($request)) {
+            return response()->json(['recorded' => false], 200);
+        }
+
+        // منع تضخيم المشاهدات: مشاهدة واحدة لكل (IP + منتج) كل 10 دقائق
+        $dedupeKey = 'pv:'.hash('sha256', $request->ip().'|'.$slug);
+        if (! Cache::add($dedupeKey, 1, now()->addMinutes(10))) {
             return response()->json(['recorded' => false], 200);
         }
 

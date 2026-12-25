@@ -57,8 +57,10 @@ function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
+const ADMIN_IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 دقيقة بدون نشاط
+
 export function AdminLayout() {
-  const { isAdmin, sessionReady } = useStore();
+  const { isAdmin, sessionReady, adminLogout } = useStore();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -69,6 +71,27 @@ export function AdminLayout() {
       navigate("/admin/login", { replace: true });
     }
   }, [isAdmin, sessionReady, navigate]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    let timer: number | undefined;
+    const resetTimer = () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        adminLogout();
+        navigate("/admin/login", { replace: true });
+      }, ADMIN_IDLE_TIMEOUT_MS);
+    };
+
+    const events: (keyof WindowEventMap)[] = ["pointerdown", "keydown", "scroll", "touchstart"];
+    events.forEach((evt) => window.addEventListener(evt, resetTimer, { passive: true }));
+    resetTimer();
+
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      events.forEach((evt) => window.removeEventListener(evt, resetTimer));
+    };
+  }, [isAdmin, adminLogout, navigate]);
 
   if (!sessionReady || !isAdmin) {
     return null;

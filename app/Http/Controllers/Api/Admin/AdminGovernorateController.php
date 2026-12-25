@@ -9,6 +9,7 @@ use App\Http\Resources\GovernorateResource;
 use App\Models\Governorate;
 use App\Services\StoreSettingsService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class AdminGovernorateController extends Controller
 {
@@ -25,7 +26,7 @@ class AdminGovernorateController extends Controller
     {
         $this->authorize('create', Governorate::class);
 
-        $governorate = $this->settings->createGovernorate($request->validated());
+        $governorate = $this->settings->createGovernorate($request->validated(), $request->user()?->id);
 
         return (new GovernorateResource($governorate))->response()->setStatusCode(201);
     }
@@ -35,15 +36,15 @@ class AdminGovernorateController extends Controller
         $governorate = Governorate::findOrFail($governorateId);
         $this->authorize('update', $governorate);
 
-        return (new GovernorateResource($this->settings->updateGovernorate($governorateId, $request->validated())))->response();
+        return (new GovernorateResource($this->settings->updateGovernorate($governorateId, $request->validated(), $request->user()?->id)))->response();
     }
 
-    public function destroy(int $governorateId): JsonResponse
+    public function destroy(Request $request, int $governorateId): JsonResponse
     {
         $governorate = Governorate::findOrFail($governorateId);
         $this->authorize('delete', $governorate);
 
-        $this->settings->deleteGovernorate($governorateId);
+        $this->settings->deleteGovernorate($governorateId, $request->user()?->id);
 
         return response()->json(['message' => 'Governorate deleted.']);
     }

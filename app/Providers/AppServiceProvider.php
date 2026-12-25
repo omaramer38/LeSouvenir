@@ -80,6 +80,11 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(10 * $multiplier)->by($request->user()?->id ?? $request->ip());
         });
 
+        // إرسال الإيميلات من لوحة الأدمن (العروض واختبار SMTP): 5 طلبات/دقيقة
+        RateLimiter::for('admin-mail', function ($request) use ($multiplier) {
+            return Limit::perMinute(5 * $multiplier)->by($request->user()?->id ?? $request->ip());
+        });
+
         // واجهة الـAPI العامة: 120 طلبًا/دقيقة لكل IP
         RateLimiter::for('api', function ($request) use ($multiplier) {
             return Limit::perMinute(120 * $multiplier)->by($request->user()?->id ?: $request->ip());

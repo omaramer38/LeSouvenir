@@ -149,7 +149,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
 
         // Customers
         Route::get('customers', [AdminCustomerController::class, 'index']);
-        Route::post('customers/send-offer', [AdminCustomerController::class, 'sendOffer']);
+        Route::post('customers/send-offer', [AdminCustomerController::class, 'sendOffer'])->middleware('throttle:admin-mail');
         Route::get('customers/{customer}', [AdminCustomerController::class, 'show'])->whereNumber('customer');
         Route::get('customers/{customer}/orders', [AdminCustomerController::class, 'orders'])->whereNumber('customer');
 
@@ -168,7 +168,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::post('notes/{note}/toggle-archive', [AdminNoteController::class, 'toggleArchive'])->whereNumber('note');
 
         // System Reset (Orders, Payments, Customers & Analytics only)
-        Route::post('system/reset-operational-data', [AdminSystemController::class, 'resetOperationalData']);
+        Route::post('system/reset-operational-data', [AdminSystemController::class, 'resetOperationalData'])->middleware('throttle:auth');
 
         // Reviews
         Route::get('reviews', [AdminReviewController::class, 'index']);
@@ -186,7 +186,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         // Settings + Governorates
         Route::get('settings', [AdminSettingsController::class, 'show']);
         Route::put('settings', [AdminSettingsController::class, 'update']);
-        Route::post('settings/test-email', [AdminSettingsController::class, 'testEmail']);
+        Route::post('settings/test-email', [AdminSettingsController::class, 'testEmail'])->middleware('throttle:admin-mail');
 
         Route::get('governorates', [AdminGovernorateController::class, 'index']);
         Route::post('governorates', [AdminGovernorateController::class, 'store']);

@@ -99,9 +99,11 @@ export function CheckoutForm() {
     return settings.delivery.defaultShippingCost;
   }, [address.governorate, settings.delivery]);
 
-  const freeShipping = Boolean(settings.delivery.freeShippingAbove && cartTotal >= settings.delivery.freeShippingAbove);
+  const discountAmount = appliedDiscount?.amount ?? 0;
+  const netSubtotal = Math.max(0, cartTotal - discountAmount);
+  const freeShipping = Boolean(settings.delivery.freeShippingAbove && netSubtotal >= settings.delivery.freeShippingAbove);
   const shipping = cart.length > 0 && !freeShipping ? shippingFee : 0;
-  const grandTotal = Math.max(0, cartTotal - (appliedDiscount?.amount ?? 0) + shipping);
+  const grandTotal = netSubtotal + shipping;
 
   const applyDiscount = async () => {
     const code = discountInput.trim();

@@ -34,10 +34,38 @@ export function AdminNotes() {
   const [deleteTarget, setDeleteTarget] = useState<Note | null>(null);
   const [form, setForm] = useState({ title: "", description: "", color: "yellow" as NoteColor });
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
 
   const activeNotes = notes
     .filter((note) => (showArchived ? note.archived : !note.archived))
     .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || (a.date < b.date ? 1 : -1));
+
+  const handleTogglePin = async (id: string) => {
+    setActionError("");
+    try {
+      await toggleNotePin(id);
+    } catch (err) {
+      setActionError(err instanceof Error && err.message ? err.message : "Unable to update note pin status.");
+    }
+  };
+
+  const handleToggleArchive = async (id: string) => {
+    setActionError("");
+    try {
+      await toggleNoteArchive(id);
+    } catch (err) {
+      setActionError(err instanceof Error && err.message ? err.message : "Unable to archive note.");
+    }
+  };
+
+  const handleDeleteNote = async (id: string) => {
+    setActionError("");
+    try {
+      await deleteNote(id);
+    } catch (err) {
+      setActionError(err instanceof Error && err.message ? err.message : "Unable to delete note.");
+    }
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -89,6 +117,12 @@ export function AdminNotes() {
         </div>
       </div>
 
+      {actionError && (
+        <div className="mb-4 rounded-lg border border-[#A43A3A]/30 bg-[#FFF0F0] px-4 py-3 text-sm font-semibold text-[#A43A3A]">
+          {actionError}
+        </div>
+      )}
+
       {activeNotes.length === 0 ? (
         <div className="grid place-items-center rounded-xl border border-dashed border-border bg-white/60 py-20 text-center">
           <div>
@@ -128,7 +162,7 @@ export function AdminNotes() {
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => toggleNotePin(note.id)}
+                      onClick={() => handleTogglePin(note.id)}
                       title={note.pinned ? "Unpin" : "Pin"}
                       className={`grid h-8 w-8 place-items-center rounded-full transition active:scale-90 ${
                         note.pinned ? `${palette.chip} text-[#C9184A]` : "text-foreground/50 hover:bg-white/70"
@@ -146,7 +180,7 @@ export function AdminNotes() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => toggleNoteArchive(note.id)}
+                      onClick={() => handleToggleArchive(note.id)}
                       title={note.archived ? "Unarchive" : "Archive"}
                       className="grid h-8 w-8 place-items-center rounded-full text-foreground/50 transition hover:bg-white/70 active:scale-90"
                     >
@@ -220,7 +254,12 @@ export function AdminNotes() {
         title="Delete Note"
         message={`Delete the note "${deleteTarget?.title}"? This cannot be undone.`}
         confirmLabel="Delete Note"
-        onConfirm={() => deleteTarget && deleteNote(deleteTarget.id)}
+        onConfirm={() => {
+          if (deleteTarget) {
+            void handleDeleteNote(deleteTarget.id);
+          }
+          setDeleteTarget(null);
+        }}
         onCancel={() => setDeleteTarget(null)}
       />
     </>

@@ -207,38 +207,38 @@ class StoreSettingsService
         return Governorate::orderBy('sort_order')->get();
     }
 
-    public function createGovernorate(array $data): Governorate
+    public function createGovernorate(array $data, ?int $actorId = null): Governorate
     {
-        return DB::transaction(function () use ($data) {
+        return DB::transaction(function () use ($data, $actorId) {
             $governorate = Governorate::create($this->sanitizeGovernorate($data));
 
-            $this->audit->record('governorate.created', 'governorate', $governorate->id, null, ['name_en' => $governorate->name_en, 'shipping_cost' => $governorate->shipping_cost], null, 'admin');
+            $this->audit->record('governorate.created', 'governorate', $governorate->id, null, ['name_en' => $governorate->name_en, 'shipping_cost' => $governorate->shipping_cost], $actorId, 'admin');
 
             return $governorate->fresh();
         });
     }
 
-    public function updateGovernorate(int $id, array $data): Governorate
+    public function updateGovernorate(int $id, array $data, ?int $actorId = null): Governorate
     {
-        return DB::transaction(function () use ($id, $data) {
+        return DB::transaction(function () use ($id, $data, $actorId) {
             $governorate = $this->findGovernorate($id);
             $before = ['name_en' => $governorate->name_en, 'shipping_cost' => $governorate->shipping_cost, 'is_active' => $governorate->is_active];
 
             $governorate->fill($this->sanitizeGovernorate($data));
             $governorate->save();
 
-            $this->audit->record('governorate.updated', 'governorate', $governorate->id, $before, ['name_en' => $governorate->name_en, 'shipping_cost' => $governorate->shipping_cost, 'is_active' => $governorate->is_active], null, 'admin');
+            $this->audit->record('governorate.updated', 'governorate', $governorate->id, $before, ['name_en' => $governorate->name_en, 'shipping_cost' => $governorate->shipping_cost, 'is_active' => $governorate->is_active], $actorId, 'admin');
 
             return $governorate->fresh();
         });
     }
 
-    public function deleteGovernorate(int $id): void
+    public function deleteGovernorate(int $id, ?int $actorId = null): void
     {
-        DB::transaction(function () use ($id) {
+        DB::transaction(function () use ($id, $actorId) {
             $governorate = $this->findGovernorate($id);
 
-            $this->audit->record('governorate.deleted', 'governorate', $governorate->id, ['name_en' => $governorate->name_en], null, null, 'admin');
+            $this->audit->record('governorate.deleted', 'governorate', $governorate->id, ['name_en' => $governorate->name_en], null, $actorId, 'admin');
 
             $governorate->delete();
         });

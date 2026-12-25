@@ -9,7 +9,6 @@ import {
   seedCategoryCards,
   seedDiscounts,
   seedFaqs,
-  seedNotes,
   seedScents,
   seedSettings,
 } from "../data/catalog";
@@ -171,6 +170,8 @@ interface StoreContextValue {
   isAdmin: boolean;
   /** صحيح بعد اكتمال محاولة استعادة الجلسة (حتى لو بلا توكن) — يمنع التوجيه الخاطئ قبل /me. */
   sessionReady: boolean;
+  /** صحيح بعد اكتمال أول تحميل لطلبات وعملاء الأدمن — يمنع إظهار 0 مضلّل أثناء التحميل. */
+  adminDashboardReady: boolean;
   currentUser: UserAccount | null;
   authModalOpen: boolean;
   authModalMode: "login" | "register";
@@ -323,7 +324,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     latestAdminCustomers.current = customers;
   }, [customers]);
   const [discounts, setDiscounts] = useState<Discount[]>([]);
-  const [notes, setNotes] = useState<Note[]>(seedNotes);
+  const [notes, setNotes] = useState<Note[]>([]);
   const [myOrders, setMyOrders] = useState<Order[]>([]);
 
   // ── جلسة المستخدم ──
@@ -332,6 +333,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [wishlist, setWishlist] = usePersistentState<number[]>("ls_wishlist", []);
   const [isAdmin, setIsAdmin] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
+  const [adminDashboardReady, setAdminDashboardReady] = useState(false);
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<"login" | "register">("login");
@@ -480,48 +482,98 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  /** عند دخول الأدمن — تحميل بيانات لوحة التحكم من الـAPI. */
+  /** عند دخول الأدمن — تحميل تدريجي مستقل: كل قسم يظهر فور وصول رده بدون انتظار أبطأ طلب. */
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!isAdmin) {
+      setAdminDashboardReady(false);
+      return;
+    }
     let cancelled = false;
-    (async () => {
-      try {
-        const [ordersRes, customersRes, couponsRes, reviewsRes, categoriesRes, collectionsRes, faqsRes, govsRes, adminSettingsRes, scentsRes, notesRes] =
-          await Promise.all([
-            apiAdminOrders(),
-            apiAdminCustomers(),
-            apiAdminCoupons(),
-            apiAdminReviews(),
-            apiAdminCategories(),
-            apiAdminCollections(),
-            apiAdminFaqs(),
-            apiAdminGovernorates(),
-            apiAdminSettings(),
-            apiAdminScents(),
-            apiAdminNotes(),
-          ]);
+
+    const ordersTask = apiAdminOrders()
+      .then((res) => {
+        if (!cancelled) setOrders(res.data.map(adaptOrder));
+      })
+      .catch(() => {});
+
+    const customersTask = apiAdminCustomers()
+      .then((res) => {
+        if (!cancelled) setCustomers(res.data.map(adaptCustomer));
+      })
+      .catch(() => {});
+
+    Promise.allSettled([ordersTask, customersTask]).finally(() => {
+      if (!cancelled) setAdminDashboardReady(true);
+    });
+
+    apiAdminCoupons()
+      .then((res) => {
+        if (!cancelled) setDiscounts(res.data.map(adaptCoupon));
+      })
+      .catch(() => {});
+
+    apiAdminReviews()
+      .then((res) => {
+        if (!cancelled) setReviews(res.data.map(adaptReview));
+      })
+      .catch(() => {});
+
+    apiAdminCategories()
+      .then((res) => {
+        if (!cancelled) setCategoryCards(res.data.map(adaptCategoryCard));
+      })
+      .catch(() => {});
+
+    apiAdminCollections()
+      .then((res) => {
+        if (!cancelled) setCollections(res.data.map(adaptCollection));
+      })
+      .catch(() => {});
+
+    apiAdminFaqs()
+      .then((res) => {
+        if (!cancelled) setFaqs(res.data.map(adaptFaq));
+      })
+      .catch(() => {});
+
+    apiAdminScents()
+      .then((res) => {
         if (cancelled) return;
-        setOrders(ordersRes.data.map(adaptOrder));
-        setCustomers(customersRes.data.map(adaptCustomer));
-        setDiscounts(couponsRes.data.map(adaptCoupon));
-        setReviews(reviewsRes.data.map(adaptReview));
-        setCategoryCards(categoriesRes.data.map(adaptCategoryCard));
-        setCollections(collectionsRes.data.map(adaptCollection));
-        setFaqs(faqsRes.data.map(adaptFaq));
-        setScents(scentsRes.data.map(adaptScent));
-        setNotes(notesRes.data.map(adaptNote));
-        for (const s of scentsRes.data) {
+        setScents(res.data.map(adaptScent));
+        for (const s of res.data) {
           scentDbIdsBySlug.current.set(s.slug || String(s.id), s.id);
         }
-        setSettings((current) => ({
-          ...current,
-          delivery: { ...current.delivery, governorates: govsRes.data.map(adaptGovernorate) },
-          mail: (adminSettingsRes.data.mail as StoreSettings["mail"]) ?? current.mail,
-        }));
-      } catch {
-        // لوحة الأدمن تبقى على آخر حالة معروفة
-      }
-    })();
+      })
+      .catch(() => {});
+
+    apiAdminNotes()
+      .then((res) => {
+        if (!cancelled) setNotes(res.data.map(adaptNote));
+      })
+      .catch(() => {});
+
+    apiAdminGovernorates()
+      .then((res) => {
+        if (!cancelled) {
+          setSettings((current) => ({
+            ...current,
+            delivery: { ...current.delivery, governorates: res.data.map(adaptGovernorate) },
+          }));
+        }
+      })
+      .catch(() => {});
+
+    apiAdminSettings()
+      .then((res) => {
+        if (!cancelled) {
+          setSettings((current) => ({
+            ...current,
+            mail: (res.data.mail as StoreSettings["mail"]) ?? current.mail,
+          }));
+        }
+      })
+      .catch(() => {});
+
     return () => {
       cancelled = true;
     };
@@ -742,6 +794,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     apiAdminLogout().catch(() => {});
     setAdminToken(null);
     setIsAdmin(false);
+    setAdminDashboardReady(false);
     setOrders([]);
     setCustomers([]);
     setDiscounts([]);
@@ -1105,7 +1158,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // ── Scents (محلية — لا Backend) ─────────────────────────────────────────
+  // ── Scents (Admin API) ──────────────────────────────────────────────────
 
   const addScent = useCallback(async (scent: Omit<Scent, "id">) => {
     const res = await apiAdminCreateScent({
@@ -1164,7 +1217,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  // ── Notes (محلية — لا Backend) ──────────────────────────────────────────
+  // ── Notes (Admin API) ───────────────────────────────────────────────────
 
   const addNote = useCallback(async (note: Omit<Note, "id" | "pinned" | "archived">) => {
     const res = await apiAdminCreateNote({
@@ -1535,6 +1588,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       wishlist,
       isAdmin,
       sessionReady,
+      adminDashboardReady,
       currentUser,
       authModalOpen,
       authModalMode,
@@ -1613,6 +1667,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       wishlist,
       isAdmin,
       sessionReady,
+      adminDashboardReady,
       currentUser,
       authModalOpen,
       authModalMode,

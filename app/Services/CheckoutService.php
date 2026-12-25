@@ -112,8 +112,9 @@ class CheckoutService
                 $discountCents = $this->couponService->computeEligibleDiscountCents($coupon, $lockedProducts, $items);
             }
 
-            // 6) الشحن: تكلفة المحافظة أو defaultShippingCost أو 0 فوق حد الشحن المجاني
-            $shippingCents = $this->computeShipping($subtotalCents, $governorateName);
+            // 6) الشحن: يُحسب حد الشحن المجاني على الصافي بعد الخصم (subtotal - discount)
+            $netSubtotalCents = max(0, $subtotalCents - $discountCents);
+            $shippingCents = $this->computeShipping($netSubtotalCents, $governorateName);
 
             // 7) الإجمالي = max(0, subtotal − discount + shipping)
             $totalCents = max(0, $subtotalCents - $discountCents + $shippingCents);
@@ -278,17 +279,28 @@ class CheckoutService
             }
         } else {
             $email = isset($customer['email']) ? strtolower(trim((string) $customer['email'])) : '';
-            $phone = isset($customer['phone']) ? trim((string) $customer['phone']) : '';
+            $rawPhone = isset($customer['phone']) ? trim((string) $customer['phone']) : '';
+            $normalizedPhone = $this->normalizePhone($rawPhone);
 
-            if ($email !== '' || $phone !== '') {
+            if ($email !== '' || $normalizedPhone !== '') {
                 $guestUsed = CouponRedemption::where('coupon_id', $couponId)
-                    ->whereHas('order', function ($q) use ($email, $phone) {
-                        $q->where(function ($inner) use ($email, $phone) {
+                    ->whereHas('order', function ($q) use ($email, $rawPhone, $normalizedPhone) {
+                        $q->where(function ($inner) use ($email, $rawPhone, $normalizedPhone) {
                             if ($email !== '') {
                                 $inner->orWhereRaw('LOWER(customer_email) = ?', [$email]);
                             }
-                            if ($phone !== '') {
-                                $inner->orWhere('customer_phone', $phone);
+                            if ($normalizedPhone !== '') {
+                                // مقارنة مرنة لتفادي تخطي الكوبون بإضافة +20 / 0020 / مسافات / شرطات
+                                $inner->orWhere('customer_phone', $rawPhone)
+                                    ->orWhere('customer_phone', $normalizedPhone)
+                                    ->orWhereRaw(
+                                        "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(customer_phone, ' ', ''), '-', ''), '+', ''), '(', ''), ')', '') IN (?, ?, ?)",
+                                        [
+                                            $normalizedPhone,
+                                            '2'.$normalizedPhone,
+                                            '002'.$normalizedPhone,
+                                        ]
+                                    );
                             }
                         });
                     })
@@ -307,6 +319,23 @@ class CheckoutService
             'amount_applied' => Money::fromCents($amountCents),
         ]);
         $redemption->save();
+    }
+
+    /** توحيد صيغة رقم الهاتف (إزالة الرموز والمسافات و +20 / 0020 للرقم المصري). */
+    public function normalizePhone(string $phone): string
+    {
+        $digits = preg_replace('/\D+/', '', $phone) ?? '';
+        if ($digits === '') {
+            return '';
+        }
+        if (str_starts_with($digits, '0020') && strlen($digits) >= 13) {
+            return '0'.substr($digits, 4);
+        }
+        if (str_starts_with($digits, '20') && strlen($digits) >= 12) {
+            return '0'.substr($digits, 2);
+        }
+
+        return $digits;
     }
 
     /** حساب الشحن: تكلفة المحافظة النشطة، أو defaultShippingCost، أو 0 فوق حد الشحن المجاني. */
